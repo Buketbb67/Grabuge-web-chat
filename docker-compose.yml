@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  # --- DATABASE ---
+  db:
+    build: ./database
+    container_name: grabuge_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "${DB_PORT}:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- BACKEND  ---
+  backend:
+    build: ./backend
+    container_name: grabuge_backend
+    ports:
+      - "${BACKEND_PORT}:3000"
+    environment:
+      DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@db:3306/${MYSQL_DATABASE}
+      RUST_LOG: debug
+      PORT: 3000
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # --- FRONTEND ---
+  frontend:
+    build: ./frontend
+    container_name: grabuge_frontend
+    ports:
+      - "${FRONTEND_PORT}:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:${BACKEND_PORT}
+    depends_on:
+      - backend
+
+volumes:
+  db_data:

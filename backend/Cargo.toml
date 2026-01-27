@@ -15,3 +15,7 @@ sqlx = "0.8.6"
 tokio = { version = "1.49.0", features = ["full"] }
 tower-http = { version = "0.6.8", features = ["cors"] }
 uuid = { version = "1.20.0", features = ["serde", "v4"] }
+diesel = { version = "2.2.0", features = ["mysql"] }
+# build libmysqlclient as part of the build process
+# uncomment this line if you run into setup issues
+# mysqlclient-sys = { version = "0.4", features = ["bundled"] }

@@ -1,0 +1,45 @@
+CREATE DATABASE IF NOT EXISTS grabuge_db;
+
+-- 1. USERS
+CREATE TABLE IF NOT EXISTS users (
+    ID_users INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL,
+    email VARCHAR(100) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    statut VARCHAR(255)
+);
+
+-- 2. SERVERS
+CREATE TABLE IF NOT EXISTS servers (
+    ID_servers INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL
+);
+
+-- 3. SERVER MEMBERS
+CREATE TABLE IF NOT EXISTS list_user_and_server (
+    ID_server INT NOT NULL,
+    ID_user INT NOT NULL,
+    role ENUM('owner', 'admin', 'member', 'banned') DEFAULT 'member',
+    PRIMARY KEY (ID_server, ID_user),
+    FOREIGN KEY (ID_server) REFERENCES servers(ID_servers) ON DELETE CASCADE,
+    FOREIGN KEY (ID_user) REFERENCES users(ID_users) ON DELETE CASCADE
+);
+
+-- 4. CHANNELS
+CREATE TABLE IF NOT EXISTS channels (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    ID_server INT NOT NULL,
+    name VARCHAR(50) NOT NULL,
+    FOREIGN KEY (ID_server) REFERENCES servers(ID_servers) ON DELETE CASCADE
+);
+
+-- 5. MESSAGES
+CREATE TABLE IF NOT EXISTS messages (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    ID_channel INT NOT NULL,
+    ID_expeditor INT NOT NULL,
+    send_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+    message VARCHAR(500),
+    FOREIGN KEY (ID_channel) REFERENCES channels(id) ON DELETE CASCADE,
+    FOREIGN KEY (ID_expeditor) REFERENCES users(ID_users) ON DELETE CASCADE
+);

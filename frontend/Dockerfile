@@ -1,22 +1,43 @@
-FROM node:18-alpine AS base
+FROM node:20-alpine AS base
 
+# ---------- deps ----------
 FROM base AS deps
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci
 
+# Installer pnpm
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# Copier uniquement les fichiers nécessaires
+COPY package.json pnpm-lock.yaml ./
+
+# Installer les dépendances
+RUN pnpm install --frozen-lockfile
+
+# ---------- builder ----------
 FROM base AS builder
 WORKDIR /app
+
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run build
 
+RUN pnpm build
+
+# ---------- runner ----------
 FROM base AS runner
 WORKDIR /app
-ENV NODE_ENV production
+
+ENV NODE_ENV=production
+
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./package.json
 
-CMD ["npm", "start"]
+EXPOSE 3000
+
+CMD ["pnpm", "start"]
+

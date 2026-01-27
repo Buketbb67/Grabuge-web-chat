@@ -26,7 +26,7 @@ pub fn create(user_id: &str) -> Result<String, StatusCode> {
     encode(
         &Header::default(),
         &claim,
-        &EncodingKey::from_secret("votre_cle_secrete_super_secure".as_ref()),
+        &EncodingKey::from_secret("secret".as_ref()),
     )
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }

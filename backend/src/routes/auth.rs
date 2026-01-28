@@ -21,6 +21,8 @@ pub struct Login {
     pub password: String 
 }
 
+
+// Fonction pour ajouter un utilisateur dans la DB
 pub async fn create_user(
     State(pool): State<MySqlPool>, 
     Json(payload): Json<CreateUser>
@@ -40,6 +42,7 @@ pub async fn create_user(
     }
 }
 
+// Fonction pour connecter un utilisateur (Attribution de JWT)
 pub async fn login_user(
     State(pool): State<MySqlPool>, 
     Json(payload): Json<Login>
@@ -56,6 +59,7 @@ pub async fn login_user(
 
         if bcrypt::verify(payload.password, &password_hash).unwrap() {
             if let Ok(token) = jwt::create(&id.to_string()) {
+                // Renvoi du token si l'authentification est réussie
                 return (StatusCode::OK, token).into_response();
             }
         }

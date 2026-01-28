@@ -13,24 +13,6 @@ pub struct MessagePayload {
     pub content: String,
     // TODO: Récupérer l'user_id via le token de session du socket
 }
-
-#[derive(Debug, Serialize)]
-pub struct MessageResponse {
-    pub id: String,
-    pub content: String,
-    pub created_at: String,
-    pub user_id: i32,
-}
-pub struct JoinChannelPayload {
-    pub channel_id: i32,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct MessagePayload {
-    pub channel_id: i32,
-    pub content: String,
-}
-
 #[derive(Debug, Serialize)]
 pub struct MessageResponse {
     // ID temporaire ou UUID

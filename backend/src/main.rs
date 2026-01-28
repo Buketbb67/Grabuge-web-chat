@@ -17,8 +17,12 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(&address).await.unwrap();
 
     axum::serve(listener, app).await.unwrap();
+
+
 }
+
 
 async fn root() -> &'static str {
     "sevlegoat <3"
+    
 }

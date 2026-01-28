@@ -1,10 +1,8 @@
 mod utils;
 mod db;
+mod routes;
 
-use axum::{
-    routing::{get, post}, // Ajout de post pour le login/register
-    Router,
-};
+use axum;
 use sqlx::mysql::MySqlPoolOptions;
 use std::net::SocketAddr;
 
@@ -21,10 +19,7 @@ async fn main() {
         .await
         .expect("Failed to connect to MySQL");
 
-    let app = Router::new()
-        .route("/", get(root))
-        .nest("/auth", auth_routes()) 
-        .with_state(pool);
+    let app = routes::routes::create_routes(pool);
 
     let port: u16 = std::env::var("PORT")
         .unwrap_or_else(|_| "3000".to_string())
@@ -35,15 +30,4 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(&address).await.unwrap();
 
     axum::serve(listener, app).await.unwrap();
-}
-
-fn auth_routes() -> Router<sqlx::MySqlPool> {
-    Router::new()
-        .route("/register", post(db::auth::create_user))
-        .route("/login", post(db::auth::login_user))
-        //.route("/servers", get(db::servers::create_server))
-}
-
-async fn root() -> &'static str {
-    "test"
 }

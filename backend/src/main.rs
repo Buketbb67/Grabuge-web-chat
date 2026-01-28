@@ -23,8 +23,7 @@ async fn main() {
 
     let app = Router::new()
         .route("/", get(root))
-        .route("/register", post(routes::auth::create_user))
-        .route("/login", post(routes::auth::login_user))
+        .nest("/auth", auth_routes()) 
         .with_state(pool);
 
     let port: u16 = std::env::var("PORT")
@@ -36,6 +35,12 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(&address).await.unwrap();
 
     axum::serve(listener, app).await.unwrap();
+}
+
+fn auth_routes() -> Router<sqlx::MySqlPool> {
+    Router::new()
+        .route("/register", post(routes::auth::create_user))
+        .route("/login", post(routes::auth::login_user))
 }
 
 async fn root() -> &'static str {

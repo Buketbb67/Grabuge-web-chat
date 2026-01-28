@@ -1,15 +1,31 @@
 mod utils;
+mod routes;
 
 use axum::{
-    routing::get,
+    routing::{get, post}, // Ajout de post pour le login/register
     Router,
 };
+use sqlx::mysql::MySqlPoolOptions;
 use std::net::SocketAddr;
 
 #[tokio::main]
 async fn main() {
-    let app = Router::new().route("/", get(root));
     dotenvy::dotenv().ok();
+
+    let database_url = std::env::var("DATABASE_URL")
+        .expect("DATABASE_URL must be set in .env");
+
+    let pool = MySqlPoolOptions::new()
+        .max_connections(5)
+        .connect(&database_url)
+        .await
+        .expect("Failed to connect to MySQL");
+
+    let app = Router::new()
+        .route("/", get(root))
+        .route("/register", post(routes::auth::create_user))
+        .route("/login", post(routes::auth::login_user))
+        .with_state(pool);
 
     let port: u16 = std::env::var("PORT")
         .unwrap_or_else(|_| "3000".to_string())
@@ -23,5 +39,5 @@ async fn main() {
 }
 
 async fn root() -> &'static str {
-    "sevlegoat <3"
+    "test"
 }

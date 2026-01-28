@@ -1,64 +1,65 @@
 use axum::{
-    routing::{get, post},
-    extract::{Json, State, Path},
+    extract::{Json, State},
+    http::StatusCode,
     response::IntoResponse,
-    Router,
-    serve,
 };
-use std::net::SocketAddr;
-use tokio::net::TcpListener;
 use serde::Deserialize;
-use sqlx::MySqlPool;
+use sqlx::{MySqlPool, Row};
 use bcrypt::{hash, DEFAULT_COST};
-use jsonwebtoken::{encode, decode, Header, Algorithm, Validation, EncodingKey, DecodingKey};
+use crate::utils::jwt;
 
 #[derive(Deserialize)]
-struct CreateUser {
-    username: String,
-    email: String,
-    password: String,
-    statut: Option<String>
+pub struct CreateUser {
+    pub username: String,
+    pub email: String,
+    pub password: String,
 }
 
 #[derive(Deserialize)] 
-struct Login {
-    email: String,
-    password: String 
+pub struct Login {
+    pub email: String,
+    pub password: String 
 }
 
-async fn create_user(State(pool): State<MySqlPool>, Json(payload): Json<CreateUser>) -> impl IntoResponse {
+pub async fn create_user(
+    State(pool): State<MySqlPool>, 
+    Json(payload): Json<CreateUser>
+) -> impl IntoResponse {
     let hashed = hash(payload.password, DEFAULT_COST).unwrap();
-    sqlx::query!(
-    "INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)",
-    payload.username,
-    payload.email,
-    hashed,
-    )
-    .execute(&pool)
-    .await;
     
-    
-    "User created"
+    let result = sqlx::query("INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)")
+        .bind(&payload.username)
+        .bind(&payload.email)
+        .bind(&hashed)
+        .execute(&pool)
+        .await;
+
+    match result {
+        Ok(_) => (StatusCode::CREATED, "User created").into_response(),
+        Err(_) => (StatusCode::BAD_REQUEST, "Email already exists").into_response(),
+    }
 }
 
-async fn login_user(State(pool): State<MySqlPool>, Json(payload): Json<Login>) -> impl IntoResponse {
-    let result = sqlx::query!(
-    "SELECT password_hash FROM users WHERE email = ?",
-    payload.email
-    )
-    .fetch_optional(&pool)
-    .await
-    .unwrap();
+pub async fn login_user(
+    State(pool): State<MySqlPool>, 
+    Json(payload): Json<Login>
+) -> impl IntoResponse {
+    let result = sqlx::query("SELECT ID_users, password_hash FROM users WHERE email = ?")
+        .bind(&payload.email)
+        .fetch_optional(&pool)
+        .await;
 
-    if let Some(user_record) = result {
-        if bcrypt::verify(payload.password, &user_record.password_hash).unwrap(){
-            return "User logged in";
+    if let Ok(Some(row)) = result {
+        let password_hash: String = row.get("password_hash");
+        // CORRECTION ICI : On récupère la colonne "ID_users"
+        let id: i32 = row.get("ID_users"); 
+
+        if bcrypt::verify(payload.password, &password_hash).unwrap() {
+            if let Ok(token) = jwt::create(&id.to_string()) {
+                return (StatusCode::OK, token).into_response();
+            }
         }
     }
-    "Incorrect e-mail or password"
-}
-
-#[tokio::main]
-async fn main() {
-
+    
+    (StatusCode::UNAUTHORIZED, "Incorrect e-mail or password").into_response()
 }

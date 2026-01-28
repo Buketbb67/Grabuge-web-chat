@@ -54,7 +54,6 @@ pub async fn login_user(
 
     if let Ok(Some(row)) = result {
         let password_hash: String = row.get("password_hash");
-        // CORRECTION ICI : On récupère la colonne "ID_users"
         let id: i32 = row.get("ID_users"); 
 
         if bcrypt::verify(payload.password, &password_hash).unwrap() {

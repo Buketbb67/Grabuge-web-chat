@@ -19,7 +19,9 @@ services:
       retries: 5
 
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      target: dev
     container_name: grabuge_backend
     ports:
       - "${BACKEND_PORT}:3000"
@@ -28,6 +30,10 @@ services:
       RUST_LOG: debug
       PORT: 3000
       JWT_SECRET: ${JWT_SECRET}
+    volumes:
+      - ./backend:/app
+      - /app/target
+      - cargo_cache:/usr/local/cargo/registry
     depends_on:
       db:
         condition: service_healthy
@@ -35,7 +41,7 @@ services:
   frontend:
     build:
       context: ./frontend
-      target: dev
+      target: deps
     container_name: grabuge_frontend
     ports:
       - "${FRONTEND_PORT}:3000"
@@ -49,6 +55,6 @@ services:
       - /app/.next
     depends_on:
       - backend
-
 volumes:
   db_data:
+  cargo_cache:

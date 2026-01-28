@@ -1,0 +1,45 @@
+name: Rust Tests & Coverage
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test_and_cover:
+    name: Unit Tests & Coverage
+    runs-on: ubuntu-latest
+
+    services:
+
+    steps:
+      # Copy code
+      - uses: actions/checkout@v4
+
+      # 2. Install lastest stable Rust version
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      # 3. Build cache
+      - name: Cache dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+
+      # 4. Run unit tests
+      - name: Run Unit Tests
+        working-directory: ./backend
+        run: cargo test --verbose
+
+      # 5. Install tools
+      - name: Install Tarpaulin
+        run: cargo install cargo-tarpaulin
+
+      # 6. Calculate unit test coverage and report a fail if it's under 70 percent
+      - name: Generate Coverage Report
+        working-directory: ./backend
+        run: cargo tarpaulin --ignore-tests --fail-under 70

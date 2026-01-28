@@ -1,3 +1,9 @@
+# Env file and project pdf
 .env
 project.pdf
+
+# Ignore some Backend Files
 backend/target
+
+# Ignore some Frontend Files
+frontend/package-lock.json

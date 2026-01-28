@@ -1,4 +1,4 @@
-FROM node:20-alpine AS base
+FROM node:20 AS base
 
 # ---------- deps ----------
 FROM base AS deps
@@ -25,7 +25,7 @@ COPY . .
 RUN pnpm build
 
 # ---------- runner ----------
-FROM base AS runner
+FROM node:20-alpine
 WORKDIR /app
 
 ENV NODE_ENV=production

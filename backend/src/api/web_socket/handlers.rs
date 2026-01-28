@@ -60,5 +60,5 @@ pub async fn on_typing_start(socket: SocketRef, Data(data): Data<JoinChannelPayl
     let room_name = format!("channel_{}", data.channel_id);
     
     // Broadcast standard : tout le monde sauf moi
-    let _ = socket.within(room_name).broadcast().emit("user_typing", &data.channel_id);
+    let _ = socket.within(room_name).broadcast().emit("user_typing", &data.channel_id).await;
 }

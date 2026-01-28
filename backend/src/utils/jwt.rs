@@ -33,6 +33,7 @@ pub fn create(user_id: &str) -> Result<String, StatusCode> {
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 
+#[allow(dead_code)]
 pub fn is_valid(token: &str) -> Result<Claims, StatusCode> {
     let secret = env::var("JWT_SECRET").expect("JWT_SECRET must be set");
     decode::<Claims>(

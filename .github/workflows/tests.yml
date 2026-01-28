@@ -14,8 +14,6 @@ jobs:
     name: Unit Tests & Coverage
     runs-on: ubuntu-latest
 
-    services:
-
     steps:
       # Copy code
       - uses: actions/checkout@v4

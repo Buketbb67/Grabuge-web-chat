@@ -1,5 +1,6 @@
 # Env file and project pdf
 .env
+.venv
 project.pdf
 
 # Ignore some Backend Files

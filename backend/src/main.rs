@@ -1,5 +1,5 @@
 mod utils;
-mod routes;
+mod db;
 
 use axum::{
     routing::{get, post}, // Ajout de post pour le login/register
@@ -39,8 +39,9 @@ async fn main() {
 
 fn auth_routes() -> Router<sqlx::MySqlPool> {
     Router::new()
-        .route("/register", post(routes::auth::create_user))
-        .route("/login", post(routes::auth::login_user))
+        .route("/register", post(db::auth::create_user))
+        .route("/login", post(db::auth::login_user))
+        .route("/servers", get(db::servers::create_server))
 }
 
 async fn root() -> &'static str {

@@ -30,3 +30,7 @@ pub fn create(user_id: &str) -> Result<String, StatusCode> {
     )
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
+
+pub fn is_valid() {
+    
+}

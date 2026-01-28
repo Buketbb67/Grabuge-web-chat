@@ -41,7 +41,7 @@ fn auth_routes() -> Router<sqlx::MySqlPool> {
     Router::new()
         .route("/register", post(db::auth::create_user))
         .route("/login", post(db::auth::login_user))
-        .route("/servers", get(db::servers::create_server))
+        //.route("/servers", get(db::servers::create_server))
 }
 
 async fn root() -> &'static str {

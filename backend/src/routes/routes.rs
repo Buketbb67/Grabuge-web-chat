@@ -1,11 +1,11 @@
 use axum::{
-    routing::{get, post},
+    routing::{get, post, delete, put},
     Router,
     http::Method,
 };
 use tower_http::cors::{CorsLayer, Any};
 use sqlx::MySqlPool;
-use crate::db::auth;
+use crate::db::*;
 use socketioxide::SocketIo;
 use crate::api::web_socket as ws;
 
@@ -21,6 +21,7 @@ pub fn create_routes(pool: MySqlPool) -> (Router, SocketIo) {
     let app = Router::new()
         .route("/", get(|| async { "Grabuge API Running" }))
         .nest("/auth", auth_routes())
+        .nest("/servers", server_routes())
         .layer(layer)
         .layer(cors)
         .with_state(pool);
@@ -32,4 +33,13 @@ fn auth_routes() -> Router<MySqlPool> {
     Router::new()
         .route("/register", post(auth::create_user))
         .route("/login", post(auth::login_user))
+}
+
+fn server_routes() -> Router<MySqlPool> {
+    Router::new()
+        .route("/", post(servers::create_server))
+        .route("/user/{id}", get(servers::get_user_servers))
+        .route("/{id}", delete(servers::delete_server))
+        .route("/{id}/join", post(servers::join_server))
+        .route("/members/{server_id}/leave", delete(servers::leave_server))
 }

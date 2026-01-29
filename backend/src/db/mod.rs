@@ -1,4 +1,5 @@
 pub mod auth;
 pub mod servers;
-pub mod retrieve;
-pub mod send;
+pub mod channels;
+pub mod messages;
+pub mod user;

@@ -9,6 +9,7 @@
 
 pub mod handlers;
 pub mod models;
+pub mod commands;
 
 use socketioxide::extract::SocketRef;
 use handlers::{on_join_channel, on_send_message, on_typing_start};

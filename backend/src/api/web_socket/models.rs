@@ -1,31 +1,50 @@
 use serde::{Deserialize, Serialize};
 
-/// Payload reçu lorsqu'un client souhaite rejoindre un salon spécifique.
-#[derive(Debug, Deserialize)]
+/// Payload reçu lorsqu'un utilisateur rejoint un canal.
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct JoinChannelPayload {
-    /// L'identifiant unique du salon à rejoindre (ex: `1`, `42`).
     pub channel_id: i32,
 }
 
-/// Payload reçu lorsqu'un client envoie un message texte.
-#[derive(Debug, Deserialize)]
+/// Payload reçu lorsqu'un utilisateur envoie un message.
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct MessagePayload {
-    /// L'ID du salon cible.
-    pub channel_id: i32,
-    /// Le contenu textuel du message.
     pub content: String,
-    // TODO: Ajouter le support pour les mentions ou les emojis plus tard [cite: 165]
+    pub channel_id: i32,
 }
 
-/// Structure de réponse envoyée à tous les clients d'un salon lors d'un nouveau message.
-#[derive(Debug, Serialize)]
+/// Structure de réponse envoyée aux clients pour afficher un message.
+#[derive(Debug, Serialize, Clone)]
 pub struct MessageResponse {
-    /// UUID du message (généré par la base de données).
     pub id: String,
-    /// Contenu du message.
     pub content: String,
-    /// Date de création au format ISO 8601.
     pub created_at: String,
-    /// ID de l'utilisateur ayant envoyé le message.
-    pub user_id: i32,
+    pub user_id: i32, // 0 est réservé pour le Bot système
+}
+
+/// Structure de requête pour l'API Groq (format OpenAI compatible).
+#[derive(Serialize, Debug)]
+pub struct GroqRequest {
+    pub model: String,
+    pub messages: Vec<GroqMessage>,
+    pub temperature: f32,
+}
+
+/// Message individuel dans l'historique de conversation Groq.
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct GroqMessage {
+    pub role: String,
+    pub content: String,
+}
+
+/// Réponse brute de l'API Groq.
+#[derive(Deserialize, Debug)]
+pub struct GroqResponse {
+    pub choices: Vec<GroqChoice>,
+}
+
+/// Choix de réponse retourné par l'IA.
+#[derive(Deserialize, Debug)]
+pub struct GroqChoice {
+    pub message: GroqMessage,
 }

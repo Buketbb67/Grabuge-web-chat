@@ -1,64 +1,62 @@
 use socketioxide::extract::{SocketRef, Data};
 use super::models::{JoinChannelPayload, MessagePayload, MessageResponse};
+use super::commands;
 
 /// Gère l'événement `join_channel`.
 ///
-/// Permet à un socket de s'abonner aux événements d'une "Room" Socket.IO spécifique.
-///
-/// # Arguments
-///
-/// * `socket` - Référence vers la connexion du client (permet d'accéder à son ID, session, etc.).
-/// * `data` - Les données envoyées par le client (`channel_id`).
-///
-/// # Exemple de flux
-/// 1. Le client émet `join_channel` avec `{ channel_id: 1 }`.
-/// 2. Le serveur ajoute le socket à la room `channel_1`.
-/// 3. Le serveur loggue l'action.
+/// Permet à un socket de s'abonner aux événements d'une Room spécifique.
 pub async fn on_join_channel(socket: SocketRef, Data(data): Data<JoinChannelPayload>) {
     let room_name = format!("channel_{}", data.channel_id);
-    
-    // On rejoint la room pour recevoir les futurs messages de ce salon
     let _ = socket.join(room_name.clone());
-    
     println!("INFO: Socket {} a rejoint la room {}", socket.id, room_name);
 }
 
-/// Gère l'envoi et la diffusion d'un message (`send_message`).
+/// Gère l'envoi et la diffusion d'un message.
 ///
-/// Cette fonction doit persister le message en base de données avant de le diffuser
-/// aux autres membres du canal.
-///
-/// # Arguments
-/// * `socket` - L'émetteur du message.
-/// * `data` - Contenu du message et ID du canal cible.
+/// Si le message commence par '/', il est également traité comme une commande potentielle
+/// de manière asynchrone pour ne pas bloquer le serveur.
 pub async fn on_send_message(socket: SocketRef, Data(data): Data<MessagePayload>) {
     let room_name = format!("channel_{}", data.channel_id);
 
-    // TODO: Implémenter la persistance des données ici (MySQL) [cite: 24]
-    // let saved_msg = repo::message::create(...).await;
-    
-    // Mock de la réponse DB
-    let response = MessageResponse {
-        id: "uuid-temp-123".to_string(),
-        content: data.content, // Move de la string
-        created_at: chrono::Utc::now().to_rfc3339(), 
-        user_id: 1, // Devra être récupéré via `socket.extensions` (Auth)
+    // 1. Diffusion immédiate du message de l'utilisateur aux autres membres
+    let user_response = MessageResponse {
+        id: "uuid-temp".to_string(), // À remplacer par un vrai UUID
+        content: data.content.clone(),
+        created_at: chrono::Utc::now().to_rfc3339(),
+        user_id: 1, // À remplacer par l'ID réel de l'utilisateur (via token)
     };
 
-    // Diffusion à tous les sockets de la room (y compris l'émetteur pour confirmation)
-    // On passe `&response` par référence pour éviter une copie inutile.
-    if let Err(e) = socket.within(room_name).emit("new_message", &response).await {
-        println!("ERREUR: Impossible de diffuser le message : {:?}", e);
+    if let Err(e) = socket.within(room_name.clone()).emit("new_message", &user_response).await {
+        println!("ERREUR: Echec diffusion message utilisateur : {:?}", e);
+    }
+
+    // 2. Vérification et exécution des commandes (Bot)
+    if data.content.starts_with('/') {
+        let room_target = room_name.clone();
+        let socket_clone = socket.clone();
+        let command_text = data.content.clone();
+
+        // Exécution dans une tâche verte (green thread) pour le non-bloquant
+        tokio::spawn(async move {
+            if let Some(bot_reply) = commands::dispatch(&command_text).await {
+                
+                let bot_response = MessageResponse {
+                    id: "bot-reply-uuid".to_string(),
+                    content: bot_reply,
+                    created_at: chrono::Utc::now().to_rfc3339(),
+                    user_id: 0, // ID 0 réservé au Bot
+                };
+
+                if let Err(e) = socket_clone.within(room_target).emit("new_message", &bot_response).await {
+                    println!("ERREUR: Echec envoi reponse bot : {:?}", e);
+                }
+            }
+        });
     }
 }
 
-/// Gère l'indicateur de frappe (`typing_start`).
-///
-/// Diffuse un événement `user_typing` à tous les autres membres du canal,
-/// sauf à l'émetteur lui-même (Broadcast).
+/// Gère l'événement `typing_start`.
 pub async fn on_typing_start(socket: SocketRef, Data(data): Data<JoinChannelPayload>) {
     let room_name = format!("channel_{}", data.channel_id);
-    
-    // Broadcast standard : tout le monde sauf moi
     let _ = socket.within(room_name).broadcast().emit("user_typing", &data.channel_id).await;
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "INSERT INTO channels (name, ID_server) VALUES (?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "552f0830b16d0c4cd341601f86eca5594dbc0f43b2a3ba0a7e871eb5fa433236"
+}

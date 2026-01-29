@@ -1,5 +1,6 @@
 FROM rust:latest as base
 WORKDIR /app
+ENV SQLX_OFFLINE=true
 
 FROM base as dev
 RUN cargo install cargo-watch

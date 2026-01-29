@@ -1,74 +1,72 @@
-use sqlx::{MySqlPool, FromRow};
-use chrono::NaiveDateTime;
 use axum::{
-    extract::State,
-    response::Json,
+    extract::{Json, State, Path},
     http::StatusCode,
+    response::IntoResponse,
+    //Extension,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use sqlx::MySqlPool;
 
-#[derive(Debug, Clone, FromRow, Serialize)]
-pub struct UserInfo {
-    id_user: i64,
-    username: String,
-    email: String,
-    statut: String,
+#[derive(Serialize, sqlx::FromRow)]
+// pub struct UserInfo {
+//     pub id_user: i32,
+//     pub username: String,
+//     pub email: String,
+//     pub statut: String,
+// }
+
+// #[derive(Deserialize)]
+// pub struct UpdateStatus {
+//     pub statut: String,
+// }
+
+// #[derive(Deserialize)]
+// pub struct UpdateRole {
+//     pub server_id: i32,
+//     pub user_id: i32,
+//     pub role: String,
+// }
+
+// pub async fn update_status(
+//     State(pool): State<MySqlPool>,
+//     Extension(user_id): Extension<i32>, // Sécurité : récupéré du JWT
+//     Json(payload): Json<UpdateStatus>,
+// ) -> impl IntoResponse {
+//     let result = sqlx::query!(
+//         "UPDATE users SET statut = ? WHERE ID_users = ?",
+//         payload.statut,
+//         user_id
+//     )
+//     .execute(&pool)
+//     .await;
+
+//     match result {
+//         Ok(_) => StatusCode::OK.into_response(),
+//         Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, "Failed to update status").into_response(),
+//     }
+// }
+
+#[derive(Deserialize)]
+pub struct UpdateRolePayload {
+    pub role: String,
 }
 
-pub async fn change_user_status_db(
-    pool: &MySqlPool,
-    statut: &str,
-    user_id: i32, 
-) -> Result<(), String> {
-    sqlx::query!(
-        "UPDATE users SET statut = ? WHERE ID_users = ?",
-        statut,
-        user_id,  
-    )
-    .execute(pool)
-    .await
-    .map_err(|_| "Database error")?;
-
-   Ok(())
-}
-
-pub async fn change_role_user_db(
-    pool: &MySqlPool,
-    user_role: &str,
-    user_id: i32,
-    server_id: i32,
-) -> Result<(), String> {
-    let result = sqlx::query!(
-        "UPDATE list_user_and_server SET role = ? WHERE ID_user = ? AND ID_server = ?",
-        user_role,
-        user_id,
-        server_id,
-    ) 
-    .execute(pool)
-    .await
-    .map_err(|_| "Database error")?;
-
-    if result.rows_affected() == 0 {
-        return Err("User not found or not authorized".into());
-    }
-
-    Ok(())
-}
-
-pub async fn retrieve_user(
+pub async fn update_member_role(
     State(pool): State<MySqlPool>,
-    id_user: i64
-) -> Result<Json<UserInfo>, StatusCode> {
-    let user_data = sqlx::query_as!(
-    UserInfo,
-    "SELECT ID_users as `id_user!`, username as `username!`, email as `email!`, statut as `statut!`
-     FROM users 
-     WHERE ID_users = ?",
-    id_user
+    Path((server_id, user_id)): Path<(i32, i32)>,
+    Json(payload): Json<UpdateRolePayload>,
+) -> impl IntoResponse {
+    let result = sqlx::query!(
+        "UPDATE list_user_and_server SET role = ? WHERE ID_server = ? AND ID_user = ?",
+        payload.role,
+        server_id,
+        user_id
     )
-    .fetch_one(&pool)
-    .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    
-    Ok(Json(user_data))
+    .execute(&pool)
+    .await;
+
+    match result {
+        Ok(res) if res.rows_affected() > 0 => StatusCode::OK.into_response(),
+        _ => (StatusCode::NOT_FOUND, "Member or server not found").into_response(),
+    }
 }

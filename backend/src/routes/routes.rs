@@ -22,6 +22,8 @@ pub fn create_routes(pool: MySqlPool) -> (Router, SocketIo) {
         .route("/", get(|| async { "Grabuge API Running" }))
         .nest("/auth", auth_routes())
         .nest("/servers", server_routes())
+        .nest("/channels", channel_routes())
+        .nest("/messages", message_routes())
         .layer(layer)
         .layer(cors)
         .with_state(pool);
@@ -42,4 +44,29 @@ fn server_routes() -> Router<MySqlPool> {
         .route("/{id}", delete(servers::delete_server))
         .route("/{id}/join", post(servers::join_server))
         .route("/members/{server_id}/leave", delete(servers::leave_server))
+
+        // Channels 
+        .route("/{server_id}/channels", post(channels::create_channel))
+        .route("/{server_id}/channels", get(channels::get_server_channels))
+
+        // Members
+        .route("/{id}/members/{user_id}", put(user::update_member_role))
+        // Manquant: List server members (GET /servers/{id}/members)
+}
+
+fn channel_routes() -> Router<MySqlPool> {
+    Router::new()
+    .route("/{id}", delete(channels::delete_channel))
+
+    // Messages
+    .route("/{id}/messages", post(messages::send_message))
+    .route("/{id}/messages", get(messages::get_channel_messages))
+
+    // Manquant: Update channel (PUT /channels/{id}), 
+    // Get channel details (GET /channels/{id})
+}
+
+fn message_routes() -> Router<MySqlPool> {
+    Router::new()
+    .route("/{id}", delete(messages::delete_message))
 }

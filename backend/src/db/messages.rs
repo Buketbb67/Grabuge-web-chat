@@ -1,78 +1,90 @@
-use sqlx::{MySqlPool, FromRow};
-use chrono::NaiveDateTime;
 use axum::{
-    extract::State,
-    response::Json,
+    extract::{Json, State, Path},
     http::StatusCode,
+    response::IntoResponse,
+    Extension,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use sqlx::MySqlPool;
+use chrono::NaiveDateTime;
 
-#[derive(Debug, Clone, FromRow, Serialize)]
-pub struct MessageInfo {
-    id_message: i64,
-    id_expeditor: i64,
-    send_date: NaiveDateTime,
-    message: String,
+#[derive(Deserialize)]
+pub struct CreateMessage {
+    pub channel_id: i32,
+    pub message: String,
 }
 
+#[derive(Serialize, sqlx::FromRow)]
+pub struct MessageInfo {
+    pub id_message: i32,
+    pub id_expeditor: i32,
+    pub send_date: NaiveDateTime,
+    pub message: String,
+}
 
-pub async fn new_message_db(
-    pool: &MySqlPool,
-    message: &str,
-    channel_id: i32,
-    user_id: i32,
-) -> Result<u64, String> {
+pub async fn send_message(
+    State(pool): State<MySqlPool>,
+    Extension(user_id): Extension<i32>, // Récupéré via JWT
+    Json(payload): Json<CreateMessage>,
+) -> impl IntoResponse {
     let result = sqlx::query!(
         "INSERT INTO messages (ID_channel, ID_expeditor, message) VALUES (?, ?, ?)",
-        channel_id,
+        payload.channel_id,
         user_id,
-        message,
+        payload.message
     )
-    .execute(pool)
-    .await
-    .map_err(|_| "Database error")?;
+    .execute(&pool)
+    .await;
 
-    Ok(result.last_insert_id())
+    match result {
+        Ok(res) => (StatusCode::CREATED, Json(res.last_insert_id())).into_response(),
+        Err(e) => {
+            eprintln!("DB Error: {}", e);
+            (StatusCode::INTERNAL_SERVER_ERROR, "Failed to send message").into_response()
+        }
+    }
 }
 
-pub async fn delete_message_db(
-    pool: &MySqlPool,
-    message_id: i32,
-    user_id: i32,
-) -> Result<(), String> {
+pub async fn delete_message(
+    State(pool): State<MySqlPool>,
+    Extension(user_id): Extension<i32>, // Sécurité : seul l'auteur peut supprimer
+    Path(message_id): Path<i32>,
+) -> impl IntoResponse {
     let result = sqlx::query!(
         "DELETE FROM messages WHERE id = ? AND ID_expeditor = ?",
         message_id,
-        user_id,
+        user_id
     )
-    .execute(pool)
-    .await
-    .map_err(|_| "Database error")?;
+    .execute(&pool)
+    .await;
 
-    if result.rows_affected() == 0 {
-        return Err("Message not found or not authorized".into());
+    match result {
+        Ok(res) if res.rows_affected() > 0 => StatusCode::OK.into_response(),
+        _ => (StatusCode::NOT_FOUND, "Message not found or unauthorized").into_response(),
     }
-
-    Ok(())
 }
 
-pub async fn retrieve_message(
+pub async fn get_channel_messages(
     State(pool): State<MySqlPool>,
-    id_channel: i64
-) -> Result<Json<Vec<MessageInfo>>, StatusCode> {
-    let messages = sqlx::query_as!(
-    MessageInfo,
-    "SELECT id as `id_message!`, ID_expeditor as `id_expeditor!`, send_date as `send_date!`, message as `message!`
-     FROM messages 
-     WHERE ID_CHANNEL = ? 
-     ORDER BY id DESC 
-     LIMIT 20",
-    id_channel
+    Path(channel_id): Path<i32>,
+) -> impl IntoResponse {
+    let result = sqlx::query_as!(
+        MessageInfo,
+        "SELECT id as `id_message!`, ID_expeditor as `id_expeditor!`, send_date as `send_date!`, message as `message!`
+         FROM messages 
+         WHERE ID_channel = ? 
+         ORDER BY send_date DESC 
+         LIMIT 50",
+        channel_id
     )
     .fetch_all(&pool)
-    .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    
-    Ok(Json(messages))
-}
+    .await;
 
+    match result {
+        Ok(messages) => (StatusCode::OK, Json(messages)).into_response(),
+        Err(e) => {
+            eprintln!("DB Error: {}", e);
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}

@@ -8,6 +8,8 @@ use sqlx::MySqlPool;
 use crate::db::auth;
 use socketioxide::SocketIo;
 use crate::api::web_socket as ws;
+use crate::middleware::auth_middleware;
+
 
 pub fn create_routes(pool: MySqlPool) -> (Router, SocketIo) {
     let (layer, io) = SocketIo::new_layer();
@@ -32,4 +34,6 @@ fn auth_routes() -> Router<MySqlPool> {
     Router::new()
         .route("/register", post(auth::create_user))
         .route("/login", post(auth::login_user))
+        .route("/servers", get(list_servers))
+        .route_layer(from_fn(auth_middleware))
 }

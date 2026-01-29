@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "INSERT INTO messages (ID_channel, ID_expeditor, message) VALUES (?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "a11035932ad23d13daf831e4220c5f01bad162933393ecd2a0d918b42e0e2914"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "DELETE FROM messages WHERE id = ? AND ID_expeditor = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "21f9a87fe3c2dac8dd46075dffffa1c9563434c036159eaf8ce7ad9645d3524e"
+}

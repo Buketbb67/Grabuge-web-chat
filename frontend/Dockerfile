@@ -1,5 +1,3 @@
-# frontend/Dockerfile
-
 FROM node:20-slim AS base
 
 ENV PNPM_HOME="/pnpm"
@@ -11,7 +9,14 @@ WORKDIR /app
 
 COPY package.json pnpm-lock.yaml* ./
 
-#RUN pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile
+
+FROM base AS dev
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+EXPOSE 3000
+CMD ["pnpm", "dev"]
 
 FROM base AS builder
 WORKDIR /app

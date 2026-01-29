@@ -29,6 +29,7 @@ services:
       DATABASE_URL: ${MYSQL_URL}
       RUST_LOG: debug
       PORT: 3000
+      JWT_SECRET: ${JWT_SECRET}
     volumes:
       - ./backend:/app
       - /app/target
@@ -40,7 +41,7 @@ services:
   frontend:
     build:
       context: ./frontend
-      target: deps
+      target: dev
     container_name: grabuge_frontend
     ports:
       - "${FRONTEND_PORT}:3000"

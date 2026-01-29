@@ -1,74 +1,98 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { connectSocket } from "../lib/socket";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Button from "../components/ui/Button";
+import Input from "../components/ui/Input";
+import Link from "next/dist/client/link";
 
 export default function Home() {
-  const [messages, setMessages] = useState<string[]>([]);
-  const [input, setInput] = useState("");
+  const router = useRouter();
+  
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const socket = connectSocket();
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
 
-    // Se connecter au serveur WS
-    socket.connect();
+    try {
+      const res = await fetch("http://localhost:3000/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
 
-    // Quand on reçoit un message
-    socket.on("new_message", (msg: { content: string; user_id: number }) => {
-      setMessages((prev) => [...prev, `User ${msg.user_id}: ${msg.content}`]);
-    });
+      if (!res.ok) throw new Error("Accès Refusé (401)");
 
-    // Nettoyage
-    return () => {
-      socket.disconnect();
-    };
-  }, []);
+      const data = await res.json(); 
+      const token = typeof data === "string" ? data : data.token;
 
-  const joinChannel = () => {
-    const socket = connectSocket();
-    socket.emit("join_channel", { channel_id: 1 });
-  };
+      localStorage.setItem("grabuge_token", token);
 
-  const sendMessage = () => {
-    const socket = connectSocket();
-    socket.emit("send_message", { channel_id: 1, content: input });
-    setInput("");
+      router.push("/chat");
+
+    } catch (err) {
+      setError("INVALID_CREDENTIALS");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-zinc-50 dark:bg-black p-8">
-      <h1 className="text-2xl font-bold text-black dark:text-zinc-50">
-        WebSocket Test
-      </h1>
+    <main className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden bg-grabuge-black">
+      
+      <div className="absolute top-10 left-10 w-32 h-32 border-3 border-grabuge-surface rotate-12 -z-10"></div>
+      <div className="absolute bottom-10 right-10 w-48 h-48 bg-grabuge-surface -z-10"></div>
 
-      <button
-        className="px-4 py-2 bg-blue-600 text-white rounded"
-        onClick={joinChannel}
-      >
-        Join Channel 1
-      </button>
+      <div className="w-full max-w-md bg-grabuge-black border-3 border-grabuge-white shadow-hard p-8 flex flex-col gap-8 z-10">
+        
+        <div className="text-center space-y-2">
+          <h1 className="font-display text-5xl font-black italic tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-grabuge-white to-gray-500">
+            GRABUGE
+          </h1>
+          <p className="font-mono text-grabuge-acid text-sm">v0.1.0 // SYSTEM_READY</p>
+        </div>
 
-      <div className="flex gap-2">
-        <input
-          className="border p-2 rounded"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-        />
-        <button
-          className="px-4 py-2 bg-green-600 text-white rounded"
-          onClick={sendMessage}
-        >
-          Send
-        </button>
+        {error && (
+            <div className="bg-grabuge-danger text-white font-mono font-bold p-3 border-3 border-white text-center animate-pulse">
+                ERROR: {error}
+            </div>
+        )}
+
+        <form onSubmit={handleLogin} className="flex flex-col gap-6">
+          <Input 
+            label="Email" 
+            placeholder="neo@matrix.com" 
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+          <Input 
+            label="Mot de passe" 
+            type="password" 
+            placeholder="••••••••" 
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+          
+          <Button type="submit" className="mt-4" disabled={loading}>
+            {loading ? "CONNEXION..." : "INITIALISER_LIAISON"}
+          </Button>
+        </form>
+
+        <div className="border-t-3 border-grabuge-surface pt-4 text-center">
+            <p className="font-mono text-xs text-gray-500">
+            NO ACCOUNT? <Link href="/register" className="text-grabuge-white underline hover:text-grabuge-acid">REGISTER_NOW</Link>
+            </p>
+        </div>
       </div>
-
-      <div className="mt-4 w-full max-w-md border-t pt-2">
-        {messages.map((msg, i) => (
-          <div key={i} className="text-black dark:text-zinc-50">
-            {msg}
-          </div>
-        ))}
-      </div>
-    </div>
+    </main>
   );
 }

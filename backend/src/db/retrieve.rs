@@ -8,7 +8,7 @@ use axum::{
 use serde::Serialize;
 
 #[derive(Debug, Clone, FromRow, Serialize)]
-struct message_info {
+pub struct MessageInfo {
     id_message: i64,
     id_expeditor: i64,
     send_date: NaiveDateTime,
@@ -16,38 +16,38 @@ struct message_info {
 }
 
 #[derive(Debug, Clone, FromRow, Serialize)]
-struct user_info {
+pub struct UserInfo {
     id_user: i64,
-    name: String,
+    username: String,
     email: String,
     statut: String,
 }
 
 #[derive(Debug, Clone, FromRow, Serialize)]
-struct channel_info {
+pub struct ChannelInfo {
     id_channel: i64,
     name: String,
 }
 
 #[derive(Debug, Clone, FromRow, Serialize)]
-struct server_access {
+pub struct ServerAccess {
     id_serv: i64,
     role: String,
 }
 
 /// Retrieve the info of the last 20 messages from a channel
-async fn retrieve_message(
+pub async fn retrieve_message(
     State(pool): State<MySqlPool>,
     id_channel: i64
-) -> Result<Json<Vec<message_info>>, StatusCode> {
+) -> Result<Json<Vec<MessageInfo>>, StatusCode> {
     let messages = sqlx::query_as!(
-        message_info,
-        "SELECT ID_message as id_message, ID_expeditor as id_expeditor, send_date, message 
-         FROM MESSAGE 
-         WHERE ID_CHANNEL = ? 
-         ORDER BY ID_message DESC 
-         LIMIT 20",
-        id_channel
+    MessageInfo,
+    "SELECT id as `id_message!`, ID_expeditor as `id_expeditor!`, send_date as `send_date!`, message as `message!`
+     FROM messages 
+     WHERE ID_CHANNEL = ? 
+     ORDER BY id DESC 
+     LIMIT 20",
+    id_channel
     )
     .fetch_all(&pool)
     .await
@@ -56,17 +56,18 @@ async fn retrieve_message(
     Ok(Json(messages))
 }
 
+
 /// Retrieve user info
-async fn retrieve_user(
+pub async fn retrieve_user(
     State(pool): State<MySqlPool>,
     id_user: i64
-) -> Result<Json<user_info>, StatusCode> {
+) -> Result<Json<UserInfo>, StatusCode> {
     let user_data = sqlx::query_as!(
-        user_info,
-        "SELECT ID_user as id_user, name, email, statut 
-         FROM USER 
-         WHERE ID_user = ?",
-        id_user
+    UserInfo,
+    "SELECT ID_users as `id_user!`, username as `username!`, email as `email!`, statut as `statut!`
+     FROM users 
+     WHERE ID_users = ?",
+    id_user
     )
     .fetch_one(&pool)
     .await
@@ -76,16 +77,16 @@ async fn retrieve_user(
 }
 
 /// Retrieve channels from a server
-async fn retrieve_channel(
+pub async fn retrieve_channel(
     State(pool): State<MySqlPool>,
     id_server: i64
-) -> Result<Json<Vec<channel_info>>, StatusCode> {
+) -> Result<Json<Vec<ChannelInfo>>, StatusCode> {
     let channel_data = sqlx::query_as!(
-        channel_info,
-        "SELECT ID_channel as id_channel, name
-         FROM CHANNEL 
+        ChannelInfo,
+        "SELECT id as `id_channel!`, name as `name!`
+         FROM channels 
          WHERE ID_server = ? 
-         ORDER BY ID_channel",
+         ORDER BY id",
         id_server
     )
     .fetch_all(&pool)
@@ -96,13 +97,13 @@ async fn retrieve_channel(
 }
 
 /// Retrieve user's accessible servers
-async fn retrieve_accessed_server(
+pub async fn retrieve_accessed_server(
     State(pool): State<MySqlPool>,
     id_user: i64
-) -> Result<Json<Vec<server_access>>, StatusCode> {
+) -> Result<Json<Vec<ServerAccess>>, StatusCode> {
     let server_list = sqlx::query_as!(
-        server_access,
-        "SELECT ID_serv as id_serv, role
+        ServerAccess,
+        "SELECT ID_server as `id_serv!`, role as `role!`
          FROM list_user_and_server 
          WHERE role != 'banned' AND ID_user = ?",
         id_user

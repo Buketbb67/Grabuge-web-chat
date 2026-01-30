@@ -11,11 +11,6 @@ pub struct CreateServer {
     pub name: String,
 }
 
-#[derive(Deserialize)]
-pub struct MemberAction {
-    pub server_id: i32,
-    pub user_id: i32,
-}
 
 #[derive(Serialize, sqlx::FromRow)]
 pub struct UserServer {
@@ -24,21 +19,39 @@ pub struct UserServer {
     pub role: String,
 }
 
+#[derive(Deserialize)]
+pub struct JoinPayload {
+    pub user_id: i32,
+}
+
 pub async fn create_server(
     State(pool): State<MySqlPool>,
+    axum::Extension(user_id): axum::Extension<i32>, 
     Json(payload): Json<CreateServer>,
 ) -> impl IntoResponse {
-    let result = sqlx::query!(
-        "INSERT INTO servers (name) VALUES (?)",
+
+    let mut tx = pool.begin().await.unwrap();
+    
+    let server_result = sqlx::query!( "INSERT INTO servers (name) VALUES (?)",
         payload.name
     )
-    .execute(&pool)
-    .await;
+    .execute(&mut *tx)
+    .await
+    .unwrap();
 
-    match result {
-        Ok(res) => (StatusCode::CREATED, Json(res.last_insert_id())).into_response(),
-        Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, "Failed to create server").into_response(),
-    }
+    let server_id = server_result.last_insert_id();
+
+    sqlx::query!("INSERT INTO list_user_and_server (ID_server, ID_user, role) VALUES (?, ?, 'owner')",
+        server_id as i32,
+        user_id,
+    )
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    tx.commit().await.unwrap();
+
+    (StatusCode::CREATED, Json(server_id)).into_response()
 }
 
 pub async fn delete_server(
@@ -60,11 +73,12 @@ pub async fn delete_server(
 
 pub async fn join_server(
     State(pool): State<MySqlPool>,
-    Json(payload): Json<MemberAction>,
+    Path(server_id): Path<i32>, 
+    Json(payload): Json<JoinPayload>,
 ) -> impl IntoResponse {
     let result = sqlx::query!(
         "INSERT INTO list_user_and_server (ID_server, ID_user) VALUES (?, ?)",
-        payload.server_id,
+        server_id,
         payload.user_id
     )
     .execute(&pool)

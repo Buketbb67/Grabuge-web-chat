@@ -52,6 +52,7 @@ fn server_routes() -> Router<MySqlPool> {
         .route("/{server_id}", get(servers::get_server_details))
         .route("/{server_id}", delete(servers::delete_server))
         .route("/{server_id}", put(servers::update_server))
+        .route("/{server_id}/members", get(servers::list_server_members))
         .route("/{id}/join", post(servers::join_server))
         .route("/members/{server_id}/leave", delete(servers::leave_server))
         .route("/{server_id}/channels", post(channels::create_channel))

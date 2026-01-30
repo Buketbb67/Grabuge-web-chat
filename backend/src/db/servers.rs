@@ -35,6 +35,26 @@ pub struct ServerDetailsResponse {
     pub member_count: i64,
 }
 
+#[derive(Serialize, sqlx::Type, Debug)]
+#[sqlx(rename_all = "lowercase")]
+pub enum UserRole {
+    Owner,
+    Admin,
+    Member,
+    Banned,
+}
+
+#[derive(Serialize)]
+pub struct ServerMember {
+    pub username: String,
+    pub role: UserRole,
+}
+
+#[derive(Serialize)]
+pub struct MembersListResponse {
+    pub members: Vec<ServerMember>,
+}
+
 pub async fn create_server(
     State(pool): State<MySqlPool>,
     axum::Extension(user_id): axum::Extension<i32>, 
@@ -95,6 +115,41 @@ pub async fn get_server_details(
     (StatusCode::OK, Json(response)).into_response()
 }
 
+pub async fn list_server_members(
+    State(pool): State<MySqlPool>,
+    // axum::Extension(_user_id): axum::Extension<i32>,
+    Path(server_id): Path<i32>,
+) -> impl IntoResponse {
+
+    let rows = sqlx::query!(
+        "SELECT u.username, l.role 
+         FROM users u 
+         JOIN list_user_and_server l ON u.ID_users = l.ID_user 
+         WHERE l.ID_server = ?",
+        server_id
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+
+    let members: Vec<ServerMember> = rows
+    .into_iter()
+    .map(|row| {
+        ServerMember {
+            username: row.username, 
+
+            role: match row.role.as_deref() {
+                Some("owner") => UserRole::Owner,
+                Some("admin") => UserRole::Admin,
+                Some("banned") => UserRole::Banned,
+                _ => UserRole::Member,
+            },
+        }
+    })
+    .collect();
+
+    (StatusCode::OK, Json(MembersListResponse { members }))
+}
 
 pub async fn update_server(
     State(pool): State<MySqlPool>,

@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "UPDATE servers SET name = ? WHERE ID_servers = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "ff29a65a2d025bea78c45a4cf139a5c2e25ba9f15579d3ede3514622a00a35df"
+}

@@ -11,6 +11,11 @@ pub struct CreateServer {
     pub name: String,
 }
 
+#[derive(Deserialize)]
+pub struct UpdateServer {
+    pub name: String,
+}
+
 
 #[derive(Serialize, sqlx::FromRow)]
 pub struct UserServer {
@@ -22,6 +27,12 @@ pub struct UserServer {
 #[derive(Deserialize)]
 pub struct JoinPayload {
     pub user_id: i32,
+}
+
+#[derive(Serialize)]
+pub struct ServerDetailsResponse {
+    pub name: String,
+    pub member_count: i64,
 }
 
 pub async fn create_server(
@@ -52,6 +63,60 @@ pub async fn create_server(
     tx.commit().await.unwrap();
 
     (StatusCode::CREATED, Json(server_id)).into_response()
+}
+
+pub async fn get_server_details(
+    State(pool): State<MySqlPool>,
+    // axum::Extension(_user_id): axum::Extension<i32>,
+    Path(server_id): Path<i32>,
+) -> impl IntoResponse {
+
+    let server_row = sqlx::query!(
+        "SELECT name FROM servers WHERE ID_servers = ?",
+        server_id
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    let count_row = sqlx::query!(
+        "SELECT COUNT(ID_user) as count FROM list_user_and_server WHERE ID_server = ?",
+        server_id 
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    let response = ServerDetailsResponse {
+        name: server_row.name,
+        member_count: count_row.count,
+    };
+
+    (StatusCode::OK, Json(response)).into_response()
+}
+
+
+pub async fn update_server(
+    State(pool): State<MySqlPool>,
+    // axum::Extension(_user_id): axum::Extension<i32>,
+    Path(server_id): Path<i32>,
+    Json(payload): Json<UpdateServer>,
+) -> impl IntoResponse {
+
+    let result = sqlx::query!(
+        "UPDATE servers SET name = ? WHERE ID_servers = ?",
+        payload.name,
+        server_id
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    if result.rows_affected() > 0 {
+        StatusCode::OK.into_response()
+    } else {
+        (StatusCode::NOT_FOUND, "Server not found").into_response()
+    }
 }
 
 pub async fn delete_server(

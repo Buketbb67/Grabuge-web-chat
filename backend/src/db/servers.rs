@@ -24,11 +24,6 @@ pub struct UserServer {
     pub role: String,
 }
 
-#[derive(Deserialize)]
-pub struct JoinPayload {
-    pub user_id: i32,
-}
-
 #[derive(Serialize)]
 pub struct ServerDetailsResponse {
     pub name: String,
@@ -87,7 +82,7 @@ pub async fn create_server(
 
 pub async fn get_server_details(
     State(pool): State<MySqlPool>,
-    // axum::Extension(_user_id): axum::Extension<i32>,
+    // axum::Extension(user_id): axum::Extension<i32>,
     Path(server_id): Path<i32>,
 ) -> impl IntoResponse {
 
@@ -117,7 +112,7 @@ pub async fn get_server_details(
 
 pub async fn list_server_members(
     State(pool): State<MySqlPool>,
-    // axum::Extension(_user_id): axum::Extension<i32>,
+    // axum::Extension(user_id): axum::Extension<i32>,
     Path(server_id): Path<i32>,
 ) -> impl IntoResponse {
 
@@ -153,7 +148,7 @@ pub async fn list_server_members(
 
 pub async fn update_server(
     State(pool): State<MySqlPool>,
-    // axum::Extension(_user_id): axum::Extension<i32>,
+    // axum::Extension(user_id): axum::Extension<i32>,
     Path(server_id): Path<i32>,
     Json(payload): Json<UpdateServer>,
 ) -> impl IntoResponse {
@@ -176,30 +171,48 @@ pub async fn update_server(
 
 pub async fn delete_server(
     State(pool): State<MySqlPool>,
+    axum::Extension(user_id): axum::Extension<i32>,
     Path(server_id): Path<i32>,
 ) -> impl IntoResponse {
-    let result = sqlx::query!(
-        "DELETE FROM servers WHERE ID_servers = ?",
-        server_id
+    let role_check = sqlx::query!(
+        "SELECT role FROM list_user_and_server WHERE ID_server = ? AND ID_user = ?",
+        server_id,
+        user_id
     )
-    .execute(&pool)
-    .await;
+    .fetch_optional(&pool)
+    .await
+    .unwrap();
 
-    match result {
-        Ok(res) if res.rows_affected() > 0 => StatusCode::OK.into_response(),
-        _ => (StatusCode::NOT_FOUND, "Server not found").into_response(),
+    match role_check {
+        Some(row) if row.role.as_deref() == Some("owner") => {
+            sqlx::query!(
+                "DELETE FROM servers WHERE ID_servers = ?",
+                server_id
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+
+            StatusCode::OK.into_response()
+        }
+        Some(_) => {
+            (StatusCode::FORBIDDEN, "Only the owner can delete the server").into_response()
+        }
+        None => {
+            (StatusCode::NOT_FOUND, "Server not found or access denied").into_response()
+        }
     }
 }
 
 pub async fn join_server(
     State(pool): State<MySqlPool>,
+    axum::Extension(user_id): axum::Extension<i32>,
     Path(server_id): Path<i32>, 
-    Json(payload): Json<JoinPayload>,
 ) -> impl IntoResponse {
     let result = sqlx::query!(
         "INSERT INTO list_user_and_server (ID_server, ID_user) VALUES (?, ?)",
         server_id,
-        payload.user_id
+        user_id
     )
     .execute(&pool)
     .await;
@@ -213,8 +226,8 @@ pub async fn join_server(
 
 pub async fn leave_server(
     State(pool): State<MySqlPool>,
+    axum::Extension(user_id): axum::Extension<i32>,
     Path(server_id): Path<i32>,
-    axum::Extension(user_id): axum::Extension<i32>, 
 ) -> impl IntoResponse {
     let result = sqlx::query!(
         "DELETE FROM list_user_and_server WHERE ID_server = ? AND ID_user = ?",
@@ -232,7 +245,7 @@ pub async fn leave_server(
 
 pub async fn get_user_servers(
     State(pool): State<MySqlPool>,
-    Path(user_id): Path<i32>, 
+    axum::Extension(id): axum::Extension<i32>,
 ) -> impl IntoResponse {
     
     let result = sqlx::query_as!(
@@ -246,7 +259,7 @@ pub async fn get_user_servers(
         JOIN list_user_and_server l ON s.ID_servers = l.ID_server
         WHERE l.ID_user = ? AND l.role != 'banned'
         "#,
-        user_id
+        id
     )
     .fetch_all(&pool)
     .await;

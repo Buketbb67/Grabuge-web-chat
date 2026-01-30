@@ -84,7 +84,7 @@ pub async fn get_user_info(
 ) -> impl IntoResponse {
 
     let result = sqlx::query!(
-    "SELECT username as `username!`, email as `email!`, statut as `statut!` 
+    "SELECT username as `username!`, email as `email!`, statut as `statut` 
      FROM users WHERE ID_users = ?",
     user_id
 )
@@ -96,7 +96,7 @@ pub async fn get_user_info(
 let response = UserDetailsResponse {
     username: result.username,
     email: result.email,
-    statut: result.statut,
+    statut: result.statut.unwrap_or_else(|| "offline".to_string()),
 };
 
     (StatusCode::OK, Json(response)).into_response()

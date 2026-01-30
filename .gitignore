@@ -8,3 +8,6 @@ backend/target
 
 # Ignore some Frontend Files
 frontend/package-lock.json
+
+# Ignore documentation files and coverage reports
+backend/coverage_reports

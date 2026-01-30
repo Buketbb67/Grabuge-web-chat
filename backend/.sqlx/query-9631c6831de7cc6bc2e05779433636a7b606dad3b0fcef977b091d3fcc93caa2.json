@@ -1,6 +1,6 @@
 {
   "db_name": "MySQL",
-  "query": "SELECT username as `username!`, email as `email!`, statut as `statut!` \n     FROM users WHERE ID_users = ?",
+  "query": "SELECT username as `username!`, email as `email!`, statut as `statut` \n     FROM users WHERE ID_users = ?",
   "describe": {
     "columns": [
       {
@@ -23,7 +23,7 @@
       },
       {
         "ordinal": 2,
-        "name": "statut!",
+        "name": "statut",
         "type_info": {
           "type": "VarString",
           "flags": "",
@@ -40,5 +40,5 @@
       true
     ]
   },
-  "hash": "d819e87adcfd0f8385f0cba9e838d9992a1e086ac3255aa2de1275d4c2a8cb3f"
+  "hash": "9631c6831de7cc6bc2e05779433636a7b606dad3b0fcef977b091d3fcc93caa2"
 }

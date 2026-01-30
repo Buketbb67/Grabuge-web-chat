@@ -8,6 +8,9 @@ use sqlx::MySqlPool;
 use socketioxide::{SocketIo, extract::SocketRef};
 use crate::api::web_socket::{self as ws};
 use crate::db::*;
+use crate::middleware::auth_middleware::auth_middleware;
+use axum::middleware::from_fn;
+
 
 pub fn create_routes(pool: MySqlPool) -> (Router, SocketIo) {
     let (layer, io) = SocketIo::new_layer();
@@ -28,7 +31,7 @@ pub fn create_routes(pool: MySqlPool) -> (Router, SocketIo) {
 
     let app = Router::new()
         .route("/", get(|| async { "Grabuge API Running" }))
-        .route("/me", get(user::get_user_info))
+        .route("/me", get(user::get_user_info).layer(from_fn(auth_middleware)))
         .nest("/auth", auth_routes())
         .nest("/servers", server_routes())
         .nest("/channels", channel_routes())
@@ -59,6 +62,7 @@ fn server_routes() -> Router<MySqlPool> {
         .route("/{server_id}/channels", post(channels::create_channel))
         .route("/{server_id}/channels", get(channels::get_server_channels))
         .route("/{id}/members/{user_id}", put(user::update_member_role))
+        .route_layer(from_fn(auth_middleware))
 }
 
 fn channel_routes() -> Router<MySqlPool> {
@@ -68,10 +72,11 @@ fn channel_routes() -> Router<MySqlPool> {
         .route("/{id}/messages", get(messages::get_channel_messages))
         .route("/{id}", get(channels::get_channel_details))
         .route("/{id}", put(channels::update_channel))
-
+        .route_layer(from_fn(auth_middleware))
 }
 
 fn message_routes() -> Router<MySqlPool> {
     Router::new()
         .route("/{id}", delete(messages::delete_message))
+        .route_layer(from_fn(auth_middleware))
 }

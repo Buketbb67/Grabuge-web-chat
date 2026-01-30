@@ -3,9 +3,9 @@
 Une application de messagerie instantannée en ligne
 
 ## Description 
-Notre application Grabuge inspirée de Discord permet de discuter avec d'autres utilisateurs via des channels 
-repertoriés dans des serveurs. Les membres d'un serveur peuvent voir lorsque les autres sont connectés et 
-lorsqu'ils écrivent des messages. Tous les utilisateurs ont également la possibilité de converser avec une IA. 
+Grabuge est une application inspirée de Discord qui permet aux utilisateurs d’échanger via des channels organisés au sein de serveurs. 
+Les membres peuvent voir en temps réel qui est connecté et qui est en train d’écrire. 
+L’application intègre également une IA avec laquelle tous les utilisateurs peuvent converser. 
 
 ## Démarrer le container
 docker compose up

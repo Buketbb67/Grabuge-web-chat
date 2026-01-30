@@ -65,6 +65,9 @@ fn channel_routes() -> Router<MySqlPool> {
         .route("/{id}", delete(channels::delete_channel))
         .route("/{id}/messages", post(messages::send_message))
         .route("/{id}/messages", get(messages::get_channel_messages))
+        .route("/{id}", get(channels::get_channel_details))
+        .route("/{id}", put(channels::update_channel))
+
 }
 
 fn message_routes() -> Router<MySqlPool> {

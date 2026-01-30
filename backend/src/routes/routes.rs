@@ -8,6 +8,9 @@ use sqlx::MySqlPool;
 use socketioxide::{SocketIo, extract::SocketRef};
 use crate::api::web_socket::{self as ws};
 use crate::db::*;
+use crate::middleware::auth_middleware::auth_middleware;
+use axum::middleware::from_fn;
+
 
 pub fn create_routes(pool: MySqlPool) -> (Router, SocketIo) {
     let (layer, io) = SocketIo::new_layer();
@@ -55,6 +58,7 @@ fn server_routes() -> Router<MySqlPool> {
         .route("/{server_id}/channels", post(channels::create_channel))
         .route("/{server_id}/channels", get(channels::get_server_channels))
         .route("/{id}/members/{user_id}", put(user::update_member_role))
+        .route_layer(from_fn(auth_middleware))
 }
 
 fn channel_routes() -> Router<MySqlPool> {
@@ -62,9 +66,11 @@ fn channel_routes() -> Router<MySqlPool> {
         .route("/{id}", delete(channels::delete_channel))
         .route("/{id}/messages", post(messages::send_message))
         .route("/{id}/messages", get(messages::get_channel_messages))
+        .route_layer(from_fn(auth_middleware))
 }
 
 fn message_routes() -> Router<MySqlPool> {
     Router::new()
         .route("/{id}", delete(messages::delete_message))
+        .route_layer(from_fn(auth_middleware))
 }

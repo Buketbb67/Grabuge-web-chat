@@ -52,19 +52,19 @@ pub async fn login_user(
     State(pool): State<MySqlPool>, 
     Json(payload): Json<Login>
 ) -> impl IntoResponse {
-    let result = sqlx::query("SELECT ID_users, password_hash FROM users WHERE email = ?")
-        .bind(&payload.email)
-        .fetch_optional(&pool)
-        .await;
-
-    if let Ok(Some(row)) = result {
-        let password_hash: String = row.get("password_hash");
-        let id: i32 = row.get("ID_users"); 
+    let result = sqlx::query!(
+        "SELECT ID_users, password_hash FROM users WHERE email = ?",
+        payload.email
+    )
+    .fetch_optional(&pool)
+    .await;
 
     if let Ok(Some(user)) = result {
-        if bcrypt::verify(payload.password, &user.password_hash).unwrap_or(false) {
-            if let Ok(token) = jwt::create(&user.ID_users.to_string()) {
-                // On renvoie un objet JSON structuré
+        let is_valid = bcrypt::verify(&payload.password, &user.password_hash).unwrap_or(false);
+
+        if is_valid {
+            let user_id_str = user.ID_users.to_string();
+            if let Ok(token) = jwt::create(&user_id_str) {
                 return (
                     StatusCode::OK, 
                     Json(LoginResponse { 

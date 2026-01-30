@@ -5,7 +5,7 @@ use axum::{
     response::Response,
 };
 
-use crate::utils::jwt;
+use crate::{utils::jwt};
 
 /// fonction middleware pour authentifier les utilisateurs via JWT
 /// let auth_header permet de récupérer le header Authorization
@@ -33,7 +33,13 @@ pub async fn auth_middleware(
     let claims = jwt::is_valid(token)
         .map_err(|_| StatusCode::UNAUTHORIZED)?;
 
-    req.extensions_mut().insert(claims.sub);
+    // --- LA CORRECTION ICI ---
+    // On convertit la String "1" en nombre 1
+    let user_id = claims.sub.parse::<i32>()
+        .map_err(|_| StatusCode::UNAUTHORIZED)?;
+
+    // On insère l'i32, pas la String
+    req.extensions_mut().insert(user_id); 
 
     Ok(next.run(req).await)
 }

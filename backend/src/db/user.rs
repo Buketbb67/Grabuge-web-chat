@@ -7,6 +7,13 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use sqlx::MySqlPool;
 
+#[derive(Serialize)]
+pub struct UserDetailsResponse {
+    pub username: String,
+    pub email: String,
+    pub statut: String
+}
+
 #[derive(Serialize, sqlx::FromRow)]
 // pub struct UserInfo {
 //     pub id_user: i32,
@@ -69,4 +76,28 @@ pub async fn update_member_role(
         Ok(res) if res.rows_affected() > 0 => StatusCode::OK.into_response(),
         _ => (StatusCode::NOT_FOUND, "Member or server not found").into_response(),
     }
+}
+
+pub async fn get_user_info(
+    State(pool): State<MySqlPool>,
+    axum::Extension(user_id): axum::Extension<i32>,
+) -> impl IntoResponse {
+
+    let result = sqlx::query!(
+    "SELECT username as `username!`, email as `email!`, statut as `statut` 
+     FROM users WHERE ID_users = ?",
+    user_id
+)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+// Ici, plus besoin de unwrap, ce sont déjà des String
+let response = UserDetailsResponse {
+    username: result.username,
+    email: result.email,
+    statut: result.statut.unwrap_or_else(|| "offline".to_string()),
+};
+
+    (StatusCode::OK, Json(response)).into_response()
 }

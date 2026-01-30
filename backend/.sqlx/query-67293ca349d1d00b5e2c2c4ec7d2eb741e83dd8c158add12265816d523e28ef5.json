@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "UPDATE list_user_and_server SET role = ? WHERE ID_server = ? AND ID_user = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "67293ca349d1d00b5e2c2c4ec7d2eb741e83dd8c158add12265816d523e28ef5"
+}

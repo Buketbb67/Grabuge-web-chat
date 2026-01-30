@@ -1,0 +1,44 @@
+{
+  "db_name": "MySQL",
+  "query": "\n        SELECT \n            s.ID_servers as `id_serv!`, \n            s.name as `name!`, \n            l.role as `role!` \n        FROM servers s\n        JOIN list_user_and_server l ON s.ID_servers = l.ID_server\n        WHERE l.ID_user = ? AND l.role != 'banned'\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id_serv!",
+        "type_info": {
+          "type": "Long",
+          "flags": "NOT_NULL | PRIMARY_KEY | AUTO_INCREMENT",
+          "max_size": 11
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name!",
+        "type_info": {
+          "type": "VarString",
+          "flags": "NOT_NULL | NO_DEFAULT_VALUE",
+          "max_size": 400
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "role!",
+        "type_info": {
+          "type": "String",
+          "flags": "ENUM",
+          "max_size": 24
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "befcc9e2db07e497084ef3d8d45d9de92c81d06c858c368b5a83721755ef8cfc"
+}

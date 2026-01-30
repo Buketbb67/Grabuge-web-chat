@@ -4,7 +4,7 @@ use axum::{
     response::IntoResponse,
 };
 use serde::{Deserialize, Serialize};
-use sqlx::{MySqlPool, Row};
+use sqlx::MySqlPool;
 use bcrypt::{hash, DEFAULT_COST};
 use crate::utils::jwt;
 
@@ -22,8 +22,9 @@ pub struct Login {
 }
 
 #[derive(Serialize)]
-pub struct AuthResponse {
+pub struct LoginResponse {
     pub token: String,
+    pub user_id: i32,
 }
 
 pub async fn create_user(
@@ -45,6 +46,8 @@ pub async fn create_user(
     }
 }
 
+
+
 pub async fn login_user(
     State(pool): State<MySqlPool>, 
     Json(payload): Json<Login>
@@ -58,10 +61,17 @@ pub async fn login_user(
         let password_hash: String = row.get("password_hash");
         let id: i32 = row.get("ID_users"); 
 
-        if bcrypt::verify(payload.password, &password_hash).unwrap() {
-            if let Ok(token) = jwt::create(&id.to_string()) {
-                let response = AuthResponse { token };
-                return (StatusCode::OK, Json(response)).into_response();
+    if let Ok(Some(user)) = result {
+        if bcrypt::verify(payload.password, &user.password_hash).unwrap_or(false) {
+            if let Ok(token) = jwt::create(&user.ID_users.to_string()) {
+                // On renvoie un objet JSON structuré
+                return (
+                    StatusCode::OK, 
+                    Json(LoginResponse { 
+                        token,
+                        user_id: user.ID_users 
+                    })
+                ).into_response();
             }
         }
     }

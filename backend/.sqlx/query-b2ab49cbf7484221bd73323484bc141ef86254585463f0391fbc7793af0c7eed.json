@@ -1,6 +1,6 @@
 {
   "db_name": "MySQL",
-  "query": "SELECT id as `id_message!`, ID_expeditor as `id_expeditor!`, send_date as `send_date!`, message as `message!`\n     FROM messages \n     WHERE ID_CHANNEL = ? \n     ORDER BY id DESC \n     LIMIT 20",
+  "query": "SELECT id as `id_message!`, ID_expeditor as `id_expeditor!`, send_date as `send_date!`, message as `message!`\n         FROM messages \n         WHERE ID_channel = ? \n         ORDER BY send_date DESC \n         LIMIT 50",
   "describe": {
     "columns": [
       {
@@ -50,5 +50,5 @@
       true
     ]
   },
-  "hash": "a1ba69bcd49e51fdca9d9345c2545264b0ef00958b35c710682194fbd45a337d"
+  "hash": "b2ab49cbf7484221bd73323484bc141ef86254585463f0391fbc7793af0c7eed"
 }

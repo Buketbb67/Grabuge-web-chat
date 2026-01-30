@@ -10,7 +10,6 @@ use chrono::NaiveDateTime;
 
 #[derive(Deserialize)]
 pub struct CreateMessage {
-    pub channel_id: i32,
     pub message: String,
 }
 
@@ -24,12 +23,13 @@ pub struct MessageInfo {
 
 pub async fn send_message(
     State(pool): State<MySqlPool>,
-    Extension(user_id): Extension<i32>, // Récupéré via JWT
+    axum::Extension(user_id): axum::Extension<i32>,
+    Path(channel_id): Path<i32>,
     Json(payload): Json<CreateMessage>,
 ) -> impl IntoResponse {
     let result = sqlx::query!(
         "INSERT INTO messages (ID_channel, ID_expeditor, message) VALUES (?, ?, ?)",
-        payload.channel_id,
+        channel_id,
         user_id,
         payload.message
     )

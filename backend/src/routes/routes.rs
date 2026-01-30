@@ -28,6 +28,7 @@ pub fn create_routes(pool: MySqlPool) -> (Router, SocketIo) {
 
     let app = Router::new()
         .route("/", get(|| async { "Grabuge API Running" }))
+        .route("/me", get(user::get_user_info))
         .nest("/auth", auth_routes())
         .nest("/servers", server_routes())
         .nest("/channels", channel_routes())

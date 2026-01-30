@@ -7,17 +7,22 @@ use axum::{
 
 use crate::utils::jwt;
 
+/// fonction middleware pour authentifier les utilisateurs via JWT
+/// let auth_header permet de récupérer le header Authorization
+/// let token pour vérifier le token JWT dans le header Authorization
+/// let claims pour voir si le token est valide, extrait le user_id et le stocke dans les extensions de la requête
+/// Sinon, retourne une erreur 401 Unauthorized
+/// Enfin, on appelle la route 
+
 pub async fn auth_middleware(
     mut req: Request<Body>,
     next: Next,
 ) -> Result<Response, StatusCode> {
-    // Récupérer le header Authorization
     let auth_header = req
         .headers()
         .get("Authorization")
         .and_then(|h| h.to_str().ok());
 
-    // Vérifier le token
     let token = match auth_header {
         Some(header) if header.starts_with("Bearer ") => {
             header.trim_start_matches("Bearer ")
@@ -25,13 +30,10 @@ pub async fn auth_middleware(
         _ => return Err(StatusCode::UNAUTHORIZED),
     };
 
-    // Valider le JWT
     let claims = jwt::is_valid(token)
         .map_err(|_| StatusCode::UNAUTHORIZED)?;
 
-    // Stocker le user_id dans la requête
     req.extensions_mut().insert(claims.sub);
 
-    // Continuer vers la route
     Ok(next.run(req).await)
 }

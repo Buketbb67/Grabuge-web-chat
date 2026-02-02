@@ -7,7 +7,6 @@ use tower_http::cors::{CorsLayer, Any};
 use sqlx::MySqlPool;
 use socketioxide::{SocketIo, extract::SocketRef};
 use crate::api::web_socket::{self as ws};
-use crate::db::*;
 use crate::middleware::auth_middleware::auth_middleware;
 use axum::middleware::from_fn;
 use crate::handlers::*;
@@ -45,8 +44,8 @@ pub fn create_routes(pool: MySqlPool) -> (Router, SocketIo) {
 
 fn auth_routes() -> Router<MySqlPool> {
     Router::new()
-        .route("/register", post(auth::create_user))
-        .route("/login", post(auth::login_user))
+        .route("/register", post(auth_handler::create_user))
+        .route("/login", post(auth_handler::login_user))
 }
 
 fn server_routes() -> Router<MySqlPool> {

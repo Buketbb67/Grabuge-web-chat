@@ -1,11 +1,11 @@
 {
   "db_name": "MySQL",
-  "query": "SELECT ID_users, password_hash FROM users WHERE email = ?",
+  "query": "SELECT ID_users as `id!`, password_hash as `hash!` FROM users WHERE email = ?",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "ID_users",
+        "name": "id!",
         "type_info": {
           "type": "Long",
           "flags": "NOT_NULL | PRIMARY_KEY | AUTO_INCREMENT",
@@ -14,7 +14,7 @@
       },
       {
         "ordinal": 1,
-        "name": "password_hash",
+        "name": "hash!",
         "type_info": {
           "type": "VarString",
           "flags": "NOT_NULL | NO_DEFAULT_VALUE",
@@ -30,5 +30,5 @@
       false
     ]
   },
-  "hash": "f28ce554c7d1c3bdab6f0ca2f7ce50bb65254a60f785f6d35e5d3db78e40fee4"
+  "hash": "63bb45028b0039c6cda8a570af25bae8e7ade1e7dcb507b6941905be5d6ccea5"
 }

@@ -15,10 +15,10 @@ pub struct UserDetailsResponse {
     pub statut: String,
 }
 
-#[derive(Deserialize)]
-pub struct UpdateStatusPayload {
-    pub statut: String,
-}
+// #[derive(Deserialize)]
+// pub struct UpdateStatusPayload {
+//     pub statut: String,
+// }
 
 #[derive(Deserialize)]
 pub struct UpdateRolePayload {
@@ -42,16 +42,16 @@ pub async fn get_user_info(
     }
 }
 
-pub async fn update_status(
-    State(pool): State<MySqlPool>,
-    Extension(user_id): Extension<i32>,
-    Json(payload): Json<UpdateStatusPayload>,
-) -> impl IntoResponse {
-    match db_user::update_user_status(&pool, user_id, &payload.statut).await {
-        Ok(rows) if rows > 0 => StatusCode::OK.into_response(),
-        _ => (StatusCode::INTERNAL_SERVER_ERROR, "Failed to update status").into_response(),
-    }
-}
+// pub async fn update_status(
+//     State(pool): State<MySqlPool>,
+//     Extension(user_id): Extension<i32>,
+//     Json(payload): Json<UpdateStatusPayload>,
+// ) -> impl IntoResponse {
+//     match db_user::update_user_status(&pool, user_id, &payload.statut).await {
+//         Ok(rows) if rows > 0 => StatusCode::OK.into_response(),
+//         _ => (StatusCode::INTERNAL_SERVER_ERROR, "Failed to update status").into_response(),
+//     }
+// }
 
 pub async fn update_member_role(
     State(pool): State<MySqlPool>,

@@ -1,5 +1,6 @@
 mod utils;
 mod db;
+mod handlers;
 mod routes;
 mod api;
 mod middleware;

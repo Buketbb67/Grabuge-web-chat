@@ -1,11 +1,11 @@
 {
   "db_name": "MySQL",
-  "query": "SELECT username as `username!`, email as `email!`, statut as `statut` \n     FROM users WHERE ID_users = ?",
+  "query": "SELECT username, email, statut FROM users WHERE ID_users = ?",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "username!",
+        "name": "username",
         "type_info": {
           "type": "VarString",
           "flags": "NOT_NULL | NO_DEFAULT_VALUE",
@@ -14,7 +14,7 @@
       },
       {
         "ordinal": 1,
-        "name": "email!",
+        "name": "email",
         "type_info": {
           "type": "VarString",
           "flags": "NOT_NULL | UNIQUE_KEY | NO_DEFAULT_VALUE",
@@ -40,5 +40,5 @@
       true
     ]
   },
-  "hash": "9631c6831de7cc6bc2e05779433636a7b606dad3b0fcef977b091d3fcc93caa2"
+  "hash": "c267313fdf5aa58272066d55670321dc69d53167a9bfbc15d45459ff74f02390"
 }

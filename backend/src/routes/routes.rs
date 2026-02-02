@@ -68,8 +68,8 @@ fn server_routes() -> Router<MySqlPool> {
 fn channel_routes() -> Router<MySqlPool> {
     Router::new()
         .route("/{id}", delete(channel_handler::delete_channel))
-        .route("/{id}/messages", post(messages::send_message))
-        .route("/{id}/messages", get(messages::get_channel_messages))
+        .route("/{id}/messages", post(message_handler::send_message))
+        .route("/{id}/messages", get(message_handler::get_channel_messages))
         .route("/{id}", get(channel_handler::get_channel_details))
         .route("/{id}", put(channel_handler::update_channel))
         .route_layer(from_fn(auth_middleware))
@@ -77,6 +77,6 @@ fn channel_routes() -> Router<MySqlPool> {
 
 fn message_routes() -> Router<MySqlPool> {
     Router::new()
-        .route("/{id}", delete(messages::delete_message))
+        .route("/{id}", delete(message_handler::delete_message))
         .route_layer(from_fn(auth_middleware))
 }

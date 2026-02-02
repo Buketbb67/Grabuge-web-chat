@@ -1,6 +1,6 @@
 {
   "db_name": "MySQL",
-  "query": "SELECT id as `id_message!`, ID_expeditor as `id_expeditor!`, send_date as `send_date!`, message as `message!`\n         FROM messages \n         WHERE ID_channel = ? \n         ORDER BY send_date DESC \n         LIMIT 50",
+  "query": "\n        SELECT \n            id as `id_message!`, \n            ID_expeditor as `id_expeditor!`, \n            message as `message!`,\n            send_date as `send_date!`\n        FROM messages \n        WHERE ID_channel = ? \n        ORDER BY send_date DESC \n        LIMIT 50\n        ",
   "describe": {
     "columns": [
       {
@@ -23,20 +23,20 @@
       },
       {
         "ordinal": 2,
-        "name": "send_date!",
-        "type_info": {
-          "type": "Datetime",
-          "flags": "BINARY",
-          "max_size": 19
-        }
-      },
-      {
-        "ordinal": 3,
         "name": "message!",
         "type_info": {
           "type": "VarString",
           "flags": "",
           "max_size": 2000
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "send_date!",
+        "type_info": {
+          "type": "Datetime",
+          "flags": "BINARY",
+          "max_size": 19
         }
       }
     ],
@@ -50,5 +50,5 @@
       true
     ]
   },
-  "hash": "b2ab49cbf7484221bd73323484bc141ef86254585463f0391fbc7793af0c7eed"
+  "hash": "dfab810f3463779660b369f16aa1ad31457eb6ce8ba74b1aed3558996c78c532"
 }

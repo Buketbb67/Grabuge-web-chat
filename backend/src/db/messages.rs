@@ -1,90 +1,67 @@
-use axum::{
-    extract::{Json, State, Path},
-    http::StatusCode,
-    response::IntoResponse,
-    Extension,
-};
-use serde::{Deserialize, Serialize};
 use sqlx::MySqlPool;
-use chrono::NaiveDateTime;
 
-#[derive(Deserialize)]
-pub struct CreateMessage {
-    pub message: String,
-}
-
-#[derive(Serialize, sqlx::FromRow)]
-pub struct MessageInfo {
-    pub id_message: i32,
-    pub id_expeditor: i32,
-    pub send_date: NaiveDateTime,
-    pub message: String,
-}
-
-pub async fn send_message(
-    State(pool): State<MySqlPool>,
-    axum::Extension(user_id): axum::Extension<i32>,
-    Path(channel_id): Path<i32>,
-    Json(payload): Json<CreateMessage>,
-) -> impl IntoResponse {
+pub async fn send_message_db(
+    pool: &MySqlPool,
+    user_id: i32,
+    channel_id: i32,
+    message: String,
+) -> Result<u64, sqlx::Error> {
     let result = sqlx::query!(
         "INSERT INTO messages (ID_channel, ID_expeditor, message) VALUES (?, ?, ?)",
         channel_id,
         user_id,
-        payload.message
+        message,
     )
-    .execute(&pool)
-    .await;
+    .execute(pool)
+    .await?;
 
-    match result {
-        Ok(res) => (StatusCode::CREATED, Json(res.last_insert_id())).into_response(),
-        Err(e) => {
-            eprintln!("DB Error: {}", e);
-            (StatusCode::INTERNAL_SERVER_ERROR, "Failed to send message").into_response()
-        }
-    }
+    Ok(result.last_insert_id())
 }
 
-pub async fn delete_message(
-    State(pool): State<MySqlPool>,
-    Extension(user_id): Extension<i32>, // Sécurité : seul l'auteur peut supprimer
-    Path(message_id): Path<i32>,
-) -> impl IntoResponse {
+pub async fn delete_message_db(
+    pool: &MySqlPool,
+    user_id: i32,
+    message_id: i32,
+) -> Result<u64, sqlx::Error>{
     let result = sqlx::query!(
         "DELETE FROM messages WHERE id = ? AND ID_expeditor = ?",
         message_id,
         user_id
     )
-    .execute(&pool)
-    .await;
+    .execute(pool)
+    .await?;
 
-    match result {
-        Ok(res) if res.rows_affected() > 0 => StatusCode::OK.into_response(),
-        _ => (StatusCode::NOT_FOUND, "Message not found or unauthorized").into_response(),
-    }
+    Ok(result.rows_affected())
 }
 
-pub async fn get_channel_messages(
-    State(pool): State<MySqlPool>,
-    Path(channel_id): Path<i32>,
-) -> impl IntoResponse {
-    let result = sqlx::query_as!(
-        MessageInfo,
-        "SELECT id as `id_message!`, ID_expeditor as `id_expeditor!`, send_date as `send_date!`, message as `message!`
-         FROM messages 
-         WHERE ID_channel = ? 
-         ORDER BY send_date DESC 
-         LIMIT 50",
+pub async fn get_channel_messages_db(
+    pool: &MySqlPool,
+    channel_id: i32,
+) -> Result<Vec<(i32, i32, String, sqlx::types::chrono::NaiveDateTime)>, sqlx::Error> {
+    let result = sqlx::query!(
+        r#"
+        SELECT 
+            id as `id_message!`, 
+            ID_expeditor as `id_expeditor!`, 
+            message as `message!`,
+            send_date as `send_date!`
+        FROM messages 
+        WHERE ID_channel = ? 
+        ORDER BY send_date DESC 
+        LIMIT 50
+        "#,
         channel_id
     )
-    .fetch_all(&pool)
-    .await;
+    .fetch_all(pool)
+    .await?
+    .into_iter()
+    .map(|r| (
+        r.id_message, 
+        r.id_expeditor, 
+        r.message, 
+        r.send_date
+    ))
+    .collect();
 
-    match result {
-        Ok(messages) => (StatusCode::OK, Json(messages)).into_response(),
-        Err(e) => {
-            eprintln!("DB Error: {}", e);
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
-        }
-    }
+    Ok(result)
 }

@@ -1,139 +1,85 @@
-use axum::{
-    extract::{Json, State, Path},
-    http::StatusCode,
-    response::IntoResponse,
-};
-use serde::{Deserialize, Serialize};
 use sqlx::MySqlPool;
 
-#[derive(Deserialize)]
-pub struct CreateChannel {
-    pub name: String,
-    pub server_id: i32,
-}
-
-#[derive(Serialize, sqlx::FromRow)]
-pub struct ChannelInfo {
-    pub id_channel: i32,
-    pub name: String,
-}
-
-#[derive(Serialize)]
-pub struct ChannelDetailsResponse {
-    pub name: String,
-    pub message_count: i64,
-}
-
-#[derive(Deserialize)]
-pub struct UpdateChannel {
-    pub name: String,
-}
-
-pub async fn create_channel(
-    State(pool): State<MySqlPool>,
-    Json(payload): Json<CreateChannel>,
-) -> impl IntoResponse {
+pub async fn create_channel_db(
+    pool: &MySqlPool,
+    name: String,
+    server_id: i32,
+) -> Result<u64, sqlx::Error> {
     let result = sqlx::query!(
         "INSERT INTO channels (name, ID_server) VALUES (?, ?)",
-        payload.name,
-        payload.server_id
+        name,
+        server_id
     )
-    .execute(&pool)
-    .await;
+    .execute(pool)
+    .await?;
 
-    match result {
-        Ok(res) => (StatusCode::CREATED, Json(res.last_insert_id())).into_response(),
-        Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, "Failed to create channel").into_response(),
-    }
+    Ok(result.last_insert_id())
 }
 
-pub async fn delete_channel(
-    State(pool): State<MySqlPool>,
-    Path(channel_id): Path<i32>,
-) -> impl IntoResponse {
+pub async fn delete_channel_db(
+    pool: &MySqlPool,
+    channel_id: i32,
+) -> Result<u64, sqlx::Error> {
     let result = sqlx::query!(
         "DELETE FROM channels WHERE id = ?",
         channel_id
     )
-    .execute(&pool)
-    .await;
+    .execute(pool)
+    .await?;
 
-    match result {
-        Ok(res) if res.rows_affected() > 0 => StatusCode::OK.into_response(),
-        _ => (StatusCode::NOT_FOUND, "Channel not found").into_response(),
-    }
+    Ok(result.rows_affected())
 }
 
-pub async fn get_server_channels(
-    State(pool): State<MySqlPool>,
-    Path(server_id): Path<i32>,
-) -> impl IntoResponse {
-    let result = sqlx::query_as!(
-        ChannelInfo,
+pub async fn get_server_channels_db(
+    pool: &MySqlPool,
+    server_id: i32,
+) -> Result<Vec<(i32, String)>, sqlx::Error> {
+    let rows = sqlx::query!(
         "SELECT id as `id_channel!`, name as `name!`
          FROM channels 
          WHERE ID_server = ? 
          ORDER BY id",
         server_id
     )
-    .fetch_all(&pool)
-    .await;
+    .fetch_all(pool)
+    .await?;
 
-    match result {
-        Ok(channels) => (StatusCode::OK, Json(channels)).into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
+    Ok(rows.into_iter().map(|r| (r.id_channel, r.name)).collect())
 }
 
-pub async fn get_channel_details(
-    State(pool): State<MySqlPool>,
-    // axum::Extension(_user_id): axum::Extension<i32>,
-    Path(id): Path<i32>,
-) -> impl IntoResponse {
-
-    let channel_row = sqlx::query!(
-        "SELECT name FROM channels WHERE id = ?",
+pub async fn get_channel_details_db(
+    pool: &MySqlPool,
+    id: i32,
+) -> Result<(String, i64), sqlx::Error> {
+    let row = sqlx::query!(
+        r#"
+        SELECT 
+            name as `name!`, 
+            (SELECT COUNT(*) FROM messages WHERE ID_channel = ?) as `count!`
+        FROM channels 
+        WHERE id = ?
+        "#,
+        id,
         id
     )
-    .fetch_one(&pool)
-    .await
-    .unwrap();
+    .fetch_one(pool)
+    .await?;
 
-    let count_row = sqlx::query!(
-        "SELECT COUNT(id) as count FROM messages WHERE ID_channel = ?",
-        id 
-    )
-    .fetch_one(&pool)
-    .await
-    .unwrap();
-
-    let response = ChannelDetailsResponse {
-        name: channel_row.name,
-        message_count: count_row.count,
-    };
-
-    (StatusCode::OK, Json(response)).into_response()
+    Ok((row.name, row.count))
 }
 
-pub async fn update_channel(
-    State(pool): State<MySqlPool>,
-    // axum::Extension(_user_id): axum::Extension<i32>,
-    Path(id): Path<i32>,
-    Json(payload): Json<UpdateChannel>,
-) -> impl IntoResponse {
-
+pub async fn update_channel_db(
+    pool: &MySqlPool,
+    id: i32,
+    name: String,
+) -> Result<u64, sqlx::Error>  {
     let result = sqlx::query!(
         "UPDATE channels SET name = ? WHERE id = ?",
-        payload.name,
+        name,
         id
     )
-    .execute(&pool)
-    .await
-    .unwrap();
+    .execute(pool)
+    .await?;
 
-    if result.rows_affected() > 0 {
-        StatusCode::OK.into_response()
-    } else {
-        (StatusCode::NOT_FOUND, "Channel not found").into_response()
-    }
+    Ok(result.rows_affected())
 }

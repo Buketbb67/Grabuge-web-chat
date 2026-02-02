@@ -59,19 +59,19 @@ fn server_routes() -> Router<MySqlPool> {
         .route("/{server_id}/members", get(server_handler::list_server_members))
         .route("/{id}/join", post(server_handler::join_server))
         .route("/{server_id}/leave", delete(server_handler::leave_server))
-        .route("/{server_id}/channels", post(channels::create_channel))
-        .route("/{server_id}/channels", get(channels::get_server_channels))
+        .route("/{server_id}/channels", post(channel_handler::create_channel))
+        .route("/{server_id}/channels", get(channel_handler::get_server_channels))
         .route("/{id}/members/{user_id}", put(user_handler::update_member_role))
         .route_layer(from_fn(auth_middleware))
 }
 
 fn channel_routes() -> Router<MySqlPool> {
     Router::new()
-        .route("/{id}", delete(channels::delete_channel))
+        .route("/{id}", delete(channel_handler::delete_channel))
         .route("/{id}/messages", post(messages::send_message))
         .route("/{id}/messages", get(messages::get_channel_messages))
-        .route("/{id}", get(channels::get_channel_details))
-        .route("/{id}", put(channels::update_channel))
+        .route("/{id}", get(channel_handler::get_channel_details))
+        .route("/{id}", put(channel_handler::update_channel))
         .route_layer(from_fn(auth_middleware))
 }
 

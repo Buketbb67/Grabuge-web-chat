@@ -48,8 +48,8 @@ async fn handle_groq(question: &str) -> Option<String> {
 
 /// Gère la commande /dice pour lancer un dé à 6 faces.
 fn handle_dice() -> String {
-    let mut rng = rand::thread_rng();
-    let result: u8 = rng.gen_range(1..=6);
+    let mut rng = rand::rng();
+    let result: u8 = rng.random_range(1..=6);
     format!("Resultat du de : {}", result)
 }
 

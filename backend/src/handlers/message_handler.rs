@@ -6,7 +6,6 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use sqlx::MySqlPool;
-use chrono::NaiveDateTime;
 use crate::db::messages as db_messages;
 
 #[derive(Deserialize)]
@@ -14,12 +13,13 @@ pub struct CreateMessage {
     pub message: String,
 }
 
-#[derive(Serialize, sqlx::FromRow)]
+#[derive(Serialize)]
 pub struct MessageInfo {
     pub id_message: i32,
     pub id_expeditor: i32,
-    pub send_date: NaiveDateTime,
+    pub username: String, 
     pub message: String,
+    pub send_date: String,
 }
 
 pub async fn send_message(
@@ -60,11 +60,12 @@ pub async fn get_channel_messages(
         Ok(data) => {
             let messages: Vec<MessageInfo> = data
                 .into_iter()
-                .map(|(id, exp, msg, date)| MessageInfo {
+                .map(|(id, exp, user, msg, date)| MessageInfo {
                     id_message: id,
                     id_expeditor: exp,
+                    username: user,
                     message: msg,
-                    send_date: date,
+                    send_date: date.to_string(),
                 })
                 .collect();
 
@@ -72,7 +73,7 @@ pub async fn get_channel_messages(
         }
         Err(e) => {
             eprintln!("DB Error: {}", e);
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+            (StatusCode::INTERNAL_SERVER_ERROR, "Failed to fetch messages").into_response()
         }
     }
 }

@@ -37,17 +37,19 @@ pub async fn delete_message_db(
 pub async fn get_channel_messages_db(
     pool: &MySqlPool,
     channel_id: i32,
-) -> Result<Vec<(i32, i32, String, sqlx::types::chrono::NaiveDateTime)>, sqlx::Error> {
+) -> Result<Vec<(i32, i32, String, String, sqlx::types::chrono::NaiveDateTime)>, sqlx::Error> {
     let result = sqlx::query!(
         r#"
         SELECT 
-            id as `id_message!`, 
-            ID_expeditor as `id_expeditor!`, 
-            message as `message!`,
-            send_date as `send_date!`
-        FROM messages 
-        WHERE ID_channel = ? 
-        ORDER BY send_date DESC 
+            m.id as `id_message!`, 
+            m.ID_expeditor as `id_expeditor!`, 
+            u.username as `username!`,
+            m.message as `message!`,
+            m.send_date as `send_date!`
+        FROM messages m
+        JOIN users u ON m.ID_expeditor = u.ID_users
+        WHERE m.ID_channel = ? 
+        ORDER BY m.send_date DESC 
         LIMIT 50
         "#,
         channel_id
@@ -58,6 +60,7 @@ pub async fn get_channel_messages_db(
     .map(|r| (
         r.id_message, 
         r.id_expeditor, 
+        r.username, // Nouveau champ récupéré via le JOIN
         r.message, 
         r.send_date
     ))

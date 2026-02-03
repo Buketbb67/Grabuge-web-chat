@@ -60,7 +60,7 @@ pub async fn get_channel_messages_db(
     .map(|r| (
         r.id_message, 
         r.id_expeditor, 
-        r.username, // Nouveau champ récupéré via le JOIN
+        r.username,
         r.message, 
         r.send_date
     ))

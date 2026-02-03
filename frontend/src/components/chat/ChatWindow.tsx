@@ -1,5 +1,7 @@
-import { Message, Channel } from "../../types/chat";
-import { useEffect, useRef, useState } from "react";
+import React, { useRef, useEffect, useState } from 'react';
+import { Message, Channel } from '@/types/chat';
+import Button from '../../components/ui/Button';
+import Input from '../../components/ui/Input';
 
 interface ChatWindowProps {
   channel: Channel;
@@ -8,77 +10,83 @@ interface ChatWindowProps {
 }
 
 export default function ChatWindow({ channel, messages, onSendMessage }: ChatWindowProps) {
-  const [input, setInput] = useState("");
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const [inputValue, setInputValue] = useState("");
 
-  // Auto-scroll vers le bas
+  // Scroll auto
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim()) return;
-    onSendMessage(input);
-    setInput("");
+    if (!inputValue.trim()) return;
+    onSendMessage(inputValue);
+    setInputValue("");
   };
 
   return (
-    <section className="flex-1 flex flex-col bg-grabuge-black overflow-hidden relative">
-      {/* Filigrane de fond pour le style */}
-      <div className="absolute inset-0 pointer-events-none opacity-5 flex items-center justify-center overflow-hidden">
-        <h1 className="font-display text-[200px] text-grabuge-white whitespace-nowrap rotate-45 select-none">
-          GRABUGE_TERM
-        </h1>
+    <div className="flex flex-col h-full bg-grabuge-black w-full relative">
+      {/* Header Channel */}
+      <div className="h-14 border-b-3 border-grabuge-white flex items-center px-6 bg-grabuge-black shrink-0 z-10">
+        <span className="text-grabuge-acid font-mono text-2xl mr-2">#</span>
+        <h3 className="font-display font-bold text-2xl text-grabuge-white italic uppercase">
+          {channel.name}
+        </h3>
+        <div className="ml-auto flex gap-2">
+            <div className="w-2 h-2 bg-grabuge-acid animate-pulse"></div>
+            <div className="w-2 h-2 bg-grabuge-acid animate-pulse delay-75"></div>
+            <div className="w-2 h-2 bg-grabuge-acid animate-pulse delay-150"></div>
+        </div>
       </div>
 
-      {/* Header Chat */}
-      <div className="h-12 border-b-3 border-grabuge-white flex items-center px-4 bg-grabuge-surface z-10">
-        <span className="font-mono text-gray-500 mr-2">Attached to:</span>
-        <h3 className="font-mono font-bold text-grabuge-white text-lg">#{channel.name}</h3>
-        <span className="ml-auto font-mono text-xs text-grabuge-acid animate-pulse">● LIVE_FEED</span>
-      </div>
-
-      {/* Zone Messages (Style Terminal) */}
-      <div 
-        ref={scrollRef}
-        className="flex-1 overflow-y-auto p-4 font-mono text-sm space-y-1 z-10 scrollbar-thin"
-      >
+      {/* Messages */}
+      <div className="flex-1 overflow-y-auto p-6 space-y-6">
         {messages.map((msg) => (
-          <div key={msg.id} className="break-words hover:bg-white/5 px-1 -mx-1">
-            <span className="text-gray-500 text-xs mr-2">[{msg.timestamp}]</span>
-            {msg.isSystem ? (
-              <span className="text-grabuge-acid">*** {msg.content} ***</span>
-            ) : (
-              <>
-                <span className={`font-bold mr-2 ${msg.author === 'Me' ? 'text-grabuge-acid' : 'text-blue-400'}`}>
-                  &lt;{msg.author}&gt;
-                </span>
-                <span className="text-grabuge-white">{msg.content}</span>
-              </>
+          <div key={msg.id} className={`group flex flex-col ${msg.isSystem ? 'items-center my-4' : 'items-start'}`}>
+            
+            {/* Header du message */}
+            {!msg.isSystem && (
+               <div className="flex items-baseline gap-3 mb-1">
+                 <span className="font-mono font-bold text-grabuge-acid text-sm border-b border-transparent group-hover:border-grabuge-acid transition-colors cursor-pointer">
+                   {msg.username}
+                 </span>
+                 <span className="font-mono text-[10px] text-gray-600">
+                   {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                 </span>
+               </div>
             )}
+
+            {/* Contenu */}
+            <div className={`
+              max-w-[80%] font-mono text-sm leading-relaxed
+              ${msg.isSystem 
+                ? 'text-grabuge-acid text-center border border-grabuge-acid p-2 bg-grabuge-acid/5' 
+                : 'text-grabuge-white'
+              }
+            `}>
+              {msg.content}
+            </div>
           </div>
         ))}
+        <div ref={bottomRef} />
       </div>
 
-      {/* Input Command Prompt */}
-      <div className="p-3 bg-grabuge-black border-t-3 border-grabuge-white z-10">
-        <form onSubmit={handleSubmit} className="flex gap-2 items-center bg-grabuge-surface border-2 border-gray-700 px-2 py-2 focus-within:border-grabuge-acid focus-within:shadow-hard-acid transition-all">
-          <span className="text-grabuge-acid font-mono font-bold">{`root@grabuge:~$`}</span>
-          <input 
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            className="flex-1 bg-transparent border-none text-grabuge-white font-mono focus:outline-none placeholder:text-gray-700"
-            placeholder={`echo "Message #${channel.name}"`}
+      {/* Zone de saisie */}
+      <div className="p-4 bg-grabuge-black border-t-3 border-grabuge-white">
+        <form onSubmit={handleSubmit} className="flex gap-4">
+          <Input 
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
+            placeholder={`Message #${channel.name}...`}
+            className="flex-1"
             autoFocus
           />
-          <button type="submit" className="hidden">Send</button> 
-          {/* Le bouton est caché, on valide avec Entrée comme un vrai terminal */}
+          <Button type="submit" variant="primary">
+            SEND_MSG
+          </Button>
         </form>
       </div>
-    </section>
+    </div>
   );
 }

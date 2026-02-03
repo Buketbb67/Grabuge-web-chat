@@ -1,9 +1,10 @@
-import { Channel, User } from "../../types/chat";
+import React from 'react';
+import { Channel, User } from '../../types/chat';
 
 interface ChannelListProps {
   channels: Channel[];
   currentChannelId: number;
-  currentUser: User;
+  currentUser?: User;
   onSelectChannel: (id: number) => void;
   onCreateChannel: () => void;
 }
@@ -11,53 +12,61 @@ interface ChannelListProps {
 export default function ChannelList({ 
   channels, 
   currentChannelId, 
-  currentUser,
+  currentUser, 
   onSelectChannel,
   onCreateChannel 
 }: ChannelListProps) {
   return (
-    <aside className="w-64 bg-grabuge-black border-r-3 border-grabuge-white flex flex-col h-full">
-      {/* Header Colonne */}
-      <div className="p-3 border-b-3 border-grabuge-white">
-        <h2 className="font-mono font-bold text-grabuge-acid text-xs tracking-widest uppercase">
-          // NET_CHANNELS
+    <div className="flex flex-col h-full bg-grabuge-black w-full border-r-3 border-grabuge-white">
+      {/* Header */}
+      <div className="p-4 border-b-3 border-grabuge-white bg-grabuge-surface">
+        <h2 className="font-display font-black italic text-xl text-grabuge-white tracking-tighter">
+          CHANNELS
         </h2>
+        <div className="font-mono text-[10px] text-gray-500 mt-1">
+          USER: <span className="text-grabuge-acid uppercase">{currentUser?.username || "GHOST"}</span>
+        </div>
       </div>
 
-      {/* Liste Scrollable */}
-      <div className="flex-1 overflow-y-auto p-2 space-y-1">
+      {/* Liste */}
+      <div className="flex-1 overflow-y-auto p-2 space-y-2">
         {channels.map((channel) => (
           <button
             key={channel.id}
             onClick={() => onSelectChannel(channel.id)}
-            className={`w-full text-left font-mono text-sm px-2 py-1 truncate transition-colors ${
-              currentChannelId === channel.id
-                ? "bg-grabuge-white text-black font-bold"
-                : "text-gray-400 hover:text-grabuge-white hover:bg-gray-900"
-            }`}
+            className={`
+              w-full text-left px-3 py-3 font-mono text-sm border-2 transition-all
+              flex items-center justify-between group
+              ${channel.id === currentChannelId
+                ? "bg-grabuge-acid border-grabuge-acid text-grabuge-black shadow-hard-acid font-bold translate-x-[-2px] translate-y-[-2px]"
+                : "bg-transparent border-transparent text-gray-400 hover:border-grabuge-white hover:text-grabuge-white"
+              }
+            `}
           >
-            <span className="opacity-50 mr-2">#</span>
-            {channel.name}
-            {channel.unreadCount && channel.unreadCount > 0 && (
-              <span className="ml-2 text-grabuge-acid text-xs float-right">
-                [{channel.unreadCount}]
+            <span>
+              <span className="opacity-50 mr-2">#</span>
+              {channel.name}
+            </span>
+            {channel.unreadCount && channel.unreadCount > 0 ? (
+              <span className="bg-grabuge-danger text-white text-[9px] px-1.5 py-0.5 border border-grabuge-black">
+                {channel.unreadCount}
               </span>
-            )}
+            ) : null}
           </button>
         ))}
       </div>
 
-      {/* Zone Admin (Bas de colonne) */}
-      {currentUser.isAdmin && (
-        <div className="p-2 border-t-3 border-grabuge-white">
+      {/* Footer Admin */}
+      {currentUser?.isAdmin && (
+        <div className="p-3 border-t-3 border-grabuge-white bg-grabuge-black">
           <button
             onClick={onCreateChannel}
-            className="w-full border-2 border-grabuge-acid text-grabuge-acid font-mono text-xs py-2 hover:bg-grabuge-acid hover:text-black transition-colors uppercase"
+            className="w-full py-2 bg-grabuge-surface border-2 border-dashed border-gray-600 text-gray-400 font-mono text-xs hover:border-grabuge-acid hover:text-grabuge-acid hover:bg-black transition-colors"
           >
-            [+ MKDIR_CHANNEL]
+            + CREATE_CHANNEL
           </button>
         </div>
       )}
-    </aside>
+    </div>
   );
 }

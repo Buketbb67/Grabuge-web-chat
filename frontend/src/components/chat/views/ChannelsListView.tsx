@@ -1,13 +1,23 @@
 import React from 'react';
-import { Channel } from '@/types/chat';
+import { Channel } from '../../../types/chat';
 
-export default function ChannelListView({ channels, currentChannelId, onSelectChannel }: any) {
+interface ChannelListViewProps {
+  channels: Channel[];
+  currentChannelId: number;
+  onSelectChannel: (id: number) => void;
+  // Ajout du handler pour le clic droit
+  onContextMenu: (e: React.MouseEvent, type: 'channel', id: number) => void; 
+}
+
+export default function ChannelListView({ channels, currentChannelId, onSelectChannel, onContextMenu }: ChannelListViewProps) {
   return (
     <div className="flex-1 overflow-y-auto p-2 space-y-2">
-      {channels.map((channel: Channel) => (
+      {channels.map((channel) => (
         <button
           key={channel.id}
           onClick={() => onSelectChannel(channel.id)}
+          // Détection du clic droit
+          onContextMenu={(e) => onContextMenu(e, 'channel', channel.id)}
           className={`
             w-full text-left px-3 py-3 font-mono text-sm border-2 transition-all
             flex items-center justify-between group

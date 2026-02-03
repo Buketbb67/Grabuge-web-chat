@@ -53,7 +53,7 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
   // 2. Gestion du changement de channel
   useEffect(() => {
     if (socketRef.current?.connected) {
-      setMessages([]); // On clean l'historique visuel
+      setMessages([]);
       socketRef.current.emit("join_channel", { channel_id: currentChannelId });
     }
   }, [currentChannelId]);

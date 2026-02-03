@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Channel, Server, User } from '@/types/chat';
+import { Channel, Server, User } from '../../types/chat';
 
-// Sous-composants internes pour la propreté
-import ChannelListView from './views/ChannelsListView'; // On va extraire la vue liste
-import ServerListView from './views/ServerListView';   // Nouvelle vue liste
+// Sous-composants internes
+import ChannelListView from './views/ChannelsListView';
+import ServerListView from './views/ServerListView';
 
 interface SidebarNavigationProps {
   // Data
@@ -20,6 +20,9 @@ interface SidebarNavigationProps {
   onSelectChannel: (id: number) => void;
   onCreateChannel: () => void;
   onCreateServer: () => void;
+  
+  // NOUVEAU : Prop pour remonter le click droit
+  onContextMenu: (e: React.MouseEvent, type: 'channel' | 'server', id: number) => void;
 }
 
 export default function SidebarNavigation({
@@ -31,7 +34,8 @@ export default function SidebarNavigation({
   onSelectServer,
   onSelectChannel,
   onCreateChannel,
-  onCreateServer
+  onCreateServer,
+  onContextMenu
 }: SidebarNavigationProps) {
   const [isFlipped, setIsFlipped] = useState(false);
 
@@ -79,6 +83,7 @@ export default function SidebarNavigation({
               channels={channels}
               currentChannelId={currentChannelId}
               onSelectChannel={onSelectChannel}
+              onContextMenu={onContextMenu} // Passage du handler
             />
 
             {/* Bouton Create CHANNEL */}
@@ -130,9 +135,10 @@ export default function SidebarNavigation({
                 onSelectServer(id);
                 setIsFlipped(false); // Retour auto aux channels après sélection
               }}
+              onContextMenu={onContextMenu} // Passage du handler
             />
 
-            {/* Bouton Create SERVER (Transformation !) */}
+            {/* Bouton Create SERVER */}
             <div className="p-3 border-t-3 border-grabuge-acid bg-black mt-auto">
               <button
                 onClick={onCreateServer}

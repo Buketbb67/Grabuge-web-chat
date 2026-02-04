@@ -1,14 +1,15 @@
 use socketioxide::extract::{SocketRef, Data};
+use sqlx::MySqlPool;
 use super::models::{JoinChannelPayload, MessagePayload, MessageResponse};
 use super::commands;
-use super::UserData; // On utilise la struct définie dans mod.rs
+use super::UserData;
 
-/// Gère l'événement `join_channel`.
+use crate::db::messages as db_messages; 
+
 pub async fn on_join_channel(socket: SocketRef, Data(data): Data<JoinChannelPayload>) {
-    // Récupération de l'identité sans revalider le token ni appeler la DB
     let user = match socket.extensions.get::<UserData>() {
         Some(u) => u,
-        None => return, // Connexion non authentifiée (ne devrait pas arriver)
+        None => return,
     };
 
     let room_name = format!("channel_{}", data.channel_id);
@@ -17,18 +18,41 @@ pub async fn on_join_channel(socket: SocketRef, Data(data): Data<JoinChannelPayl
     println!("INFO: {} a rejoint {}", user.username, room_name);
 }
 
-/// Gère l'envoi d'un message.
 pub async fn on_send_message(socket: SocketRef, Data(data): Data<MessagePayload>) {
     let user = match socket.extensions.get::<UserData>() {
         Some(u) => u,
         None => return,
     };
 
+    let pool = match socket.extensions.get::<MySqlPool>() {
+        Some(p) => p,
+        None => {
+            eprintln!("WS ERREUR: Pas de connexion DB !");
+            return;
+        }
+    };
+
+    // --- MODIFICATION ICI ---
+    // Au lieu de l'INSERT manuel, on appelle ta fonction DB existante
+    // Elle renvoie probablement l'ID du message créé (ou struct contenant l'ID)
+    let message_id = match db_messages::send_message_db(
+        &pool, 
+        user.id, 
+        data.channel_id, 
+        data.content.clone()
+    ).await {
+        Ok(id) => id.to_string(), // On convertit l'ID (i32/i64) en String pour le JSON
+        Err(e) => {
+            eprintln!("WS ERREUR SAVE DB: {:?}", e);
+            return; // On arrête si ça plante
+        }
+    };
+
     let room_name = format!("channel_{}", data.channel_id);
 
-    // 1. Broadcast utilisateur
+    // Broadcast avec le VRAI ID récupéré
     let user_response = MessageResponse {
-        id: uuid::Uuid::new_v4().to_string(),
+        id: message_id, 
         content: data.content.clone(),
         created_at: chrono::Utc::now().to_rfc3339(),
         user_id: user.id,
@@ -39,7 +63,7 @@ pub async fn on_send_message(socket: SocketRef, Data(data): Data<MessagePayload>
         println!("WS ERREUR Broadcast: {:?}", e);
     }
 
-    // 2. Gestion du Bot
+    // Gestion du Bot (inchangé)
     if data.content.starts_with('/') {
         let room_target = room_name.clone();
         let socket_clone = socket.clone();
@@ -62,7 +86,6 @@ pub async fn on_send_message(socket: SocketRef, Data(data): Data<MessagePayload>
     }
 }
 
-/// Gère l'événement `typing_start`.
 pub async fn on_typing_start(socket: SocketRef, Data(data): Data<JoinChannelPayload>) {
     let room_name = format!("channel_{}", data.channel_id);
     let _ = socket.within(room_name).broadcast().emit("user_typing", &data.channel_id).await;

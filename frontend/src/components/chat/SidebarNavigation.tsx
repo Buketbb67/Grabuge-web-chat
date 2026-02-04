@@ -37,7 +37,7 @@ export default function SidebarNavigation({
   onCreateServer,
   onContextMenu
 }: SidebarNavigationProps) {
-  const [isFlipped, setIsFlipped] = useState(false);
+  const [isFlipped, setIsFlipped] = useState(true);
 
   // Le serveur actuel pour l'affichage du titre
   const activeServer = servers.find(s => s.id === currentServerId);

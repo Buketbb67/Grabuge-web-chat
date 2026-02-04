@@ -1,5 +1,5 @@
 import { api } from "../lib/api";
-import { Server } from "../types/chat";
+import { Server, User } from "../types/chat";
 
 export const ServerService = {
   // GET /servers/user/{id}
@@ -28,6 +28,18 @@ export const ServerService = {
       unreadCount: 0
     };
   },
-
-  // ... autres méthodes si besoin
+  getServerMembers: async (serverId: number): Promise<User[]> => {
+    // Appelle la route définie dans server_handler.rs
+    const response = await api.get<{ members: any[] }>(`/servers/${serverId}/members`);
+    
+    // Note: server_handler.rs ne renvoie que { username, role } pour l'instant, pas l'ID.
+    // On va générer un ID temporaire ou utiliser 0 car c'est juste pour l'affichage.
+    return response.data.members.map((m, index) => ({
+      id: index + 1000, // ID fictif car le back ne l'envoie pas encore dans cette route
+      username: m.username,
+      isOnline: true, // On suppose qu'ils sont là pour l'instant
+      role: m.role,   // "Owner", "Admin", etc.
+      isAdmin: m.role === "Owner" || m.role === "Admin"
+    }));
+  }
 };

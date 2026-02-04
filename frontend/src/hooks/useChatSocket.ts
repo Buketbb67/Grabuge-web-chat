@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { io, Socket } from "socket.io-client";
 import { Message } from "../types/chat";
+import { MessageService } from "../services/message.service";
 
 const SOCKET_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 
@@ -12,11 +13,8 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
   useEffect(() => {
     if (!token) return;
 
-    // MODIFICATION IMPORTANTE : 
-    // On utilise 'query' au lieu de 'auth' pour passer le token dans l'URL.
-    // Cela matche le backend qui lit `socket.req_parts().uri.query()`.
     const socket = io(SOCKET_URL, {
-      query: { token }, // <--- CHANGEMENT ICI
+      query: { token },
       transports: ["websocket"],
       reconnectionAttempts: 5,
     });
@@ -25,8 +23,9 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
 
     socket.on("connect", () => {
       setIsConnected(true);
-      console.log(`[WS] Connecté. Join channel ${currentChannelId}`);
-      socket.emit("join_channel", { channel_id: currentChannelId });
+      if (currentChannelId) {
+        socket.emit("join_channel", { channel_id: currentChannelId });
+      }
     });
 
     socket.on("connect_error", (err) => {
@@ -53,15 +52,28 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
     };
   }, [token]);
 
-  // Gestion changement channel
   useEffect(() => {
-    if (socketRef.current?.connected) {
-      setMessages([]);
-      socketRef.current.emit("join_channel", { channel_id: currentChannelId });
-    }
-  }, [currentChannelId]);
+    if (!currentChannelId || !token) return;
 
-  // Envoi message
+    const loadHistoryAndJoin = async () => {
+      setMessages([]); 
+
+      try {
+        const history = await MessageService.getChannelMessages(currentChannelId);
+        setMessages(history);
+      } catch (error) {
+        console.error("Failed to load history", error);
+      }
+
+      if (socketRef.current?.connected) {
+        socketRef.current.emit("join_channel", { channel_id: currentChannelId });
+      }
+    };
+
+    loadHistoryAndJoin();
+    
+  }, [currentChannelId, token]);
+
   const sendMessage = useCallback((content: string) => {
     if (socketRef.current?.connected) {
       socketRef.current.emit("send_message", {

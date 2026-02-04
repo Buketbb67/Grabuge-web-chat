@@ -44,6 +44,7 @@ pub fn create_routes(pool: MySqlPool) -> (Router, SocketIo) {
         .nest("/auth", auth_routes())
         .nest("/servers", server_routes())
         .nest("/channels", channel_routes())
+        .nest("/messages", message_routes())
         .layer(layer)
         .layer(cors)
         .with_state(pool);
@@ -80,4 +81,10 @@ fn channel_routes() -> Router<MySqlPool> {
         .route("/{id}", get(channel_handler::get_channel_details))
         .route("/{id}", put(channel_handler::update_channel))
         .route_layer(from_fn(auth_middleware))
+}
+
+fn message_routes() -> Router<MySqlPool> {
+    Router::new()
+    .route("/{id}", delete(message_handler::delete_message))
+    .route_layer(from_fn(auth_middleware))
 }

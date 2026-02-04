@@ -1,6 +1,6 @@
 {
   "db_name": "MySQL",
-  "query": "SELECT id as `id_message!`, ID_expeditor as `id_expeditor!`, send_date as `send_date!`, message as `message!`\n     FROM messages \n     WHERE ID_CHANNEL = ? \n     ORDER BY id DESC \n     LIMIT 20",
+  "query": "\n        SELECT \n            m.id as `id_message!`, \n            m.ID_expeditor as `id_expeditor!`, \n            u.username as `username!`,\n            m.message as `message!`,\n            m.send_date as `send_date!`\n        FROM messages m\n        JOIN users u ON m.ID_expeditor = u.ID_users\n        WHERE m.ID_channel = ? \n        ORDER BY m.send_date DESC \n        LIMIT 50\n        ",
   "describe": {
     "columns": [
       {
@@ -23,11 +23,11 @@
       },
       {
         "ordinal": 2,
-        "name": "send_date!",
+        "name": "username!",
         "type_info": {
-          "type": "Datetime",
-          "flags": "BINARY",
-          "max_size": 19
+          "type": "VarString",
+          "flags": "NOT_NULL | NO_DEFAULT_VALUE",
+          "max_size": 200
         }
       },
       {
@@ -38,6 +38,15 @@
           "flags": "",
           "max_size": 2000
         }
+      },
+      {
+        "ordinal": 4,
+        "name": "send_date!",
+        "type_info": {
+          "type": "Datetime",
+          "flags": "BINARY",
+          "max_size": 19
+        }
       }
     ],
     "parameters": {
@@ -46,9 +55,10 @@
     "nullable": [
       false,
       false,
+      false,
       true,
       true
     ]
   },
-  "hash": "a1ba69bcd49e51fdca9d9345c2545264b0ef00958b35c710682194fbd45a337d"
+  "hash": "3957344a9f7b2fc6c931724ce171419be258320dc958584ffa718c7046143834"
 }

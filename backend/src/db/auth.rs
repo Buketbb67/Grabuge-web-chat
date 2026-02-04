@@ -1,68 +1,46 @@
-use axum::{
-    extract::{Json, State},
-    http::StatusCode,
-    response::IntoResponse,
-};
-use serde::Deserialize;
+
 use sqlx::MySqlPool;
-use bcrypt::{hash, DEFAULT_COST};
-use crate::utils::jwt;
+use sqlx::mysql::MySqlQueryResult;
 
-#[derive(Deserialize)]
-pub struct CreateUser {
-    pub username: String,
-    pub email: String,
-    pub password: String,
-}
-
-#[derive(Deserialize)] 
-pub struct Login {
-    pub email: String,
-    pub password: String 
-}
-
-pub async fn create_user(
-    State(pool): State<MySqlPool>, 
-    Json(payload): Json<CreateUser>
-) -> impl IntoResponse {
-    let hashed = match hash(payload.password, DEFAULT_COST) {
-        Ok(h) => h,
-        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Hashing error").into_response(),
-    };
-    
-    let result = sqlx::query!(
+pub async fn create_user_db(
+    pool: &MySqlPool,
+    username: String,
+    email: String,
+    password_hash: String,
+) -> Result<u64, sqlx::Error> {
+    let result: MySqlQueryResult = sqlx::query!(
         "INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)",
-        payload.username,
-        payload.email,
-        hashed
+        username,
+        email,
+        password_hash
     )
-    .execute(&pool)
-    .await;
+    .execute(pool)
+    .await?;
 
-    match result {
-        Ok(_) => (StatusCode::CREATED, "User created").into_response(),
-        Err(_) => (StatusCode::BAD_REQUEST, "Email already exists").into_response(),
-    }
+    Ok(result.last_insert_id())
 }
 
-pub async fn login_user(
-    State(pool): State<MySqlPool>, 
-    Json(payload): Json<Login>
-) -> impl IntoResponse {
-    let result = sqlx::query!(
-        "SELECT ID_users, password_hash FROM users WHERE email = ?",
-        payload.email
+pub async fn login_user_db(
+    pool: &MySqlPool,
+    email: String,
+) -> Result<Option<(i32, String)>, sqlx::Error> {
+    let row = sqlx::query!(
+        "SELECT ID_users as `id!`, password_hash as `hash!` FROM users WHERE email = ?",
+        email
     )
-    .fetch_optional(&pool)
-    .await;
+    .fetch_optional(pool)
+    .await?;
 
-    if let Ok(Some(user)) = result {
-        if bcrypt::verify(payload.password, &user.password_hash).unwrap_or(false) {
-            if let Ok(token) = jwt::create(&user.ID_users.to_string()) {
-                return (StatusCode::OK, token).into_response();
-            }
-        }
-    }
-    
-    (StatusCode::UNAUTHORIZED, "Incorrect e-mail or password").into_response()
+    Ok(row.map(|r| (r.id, r.hash)))
+}
+
+pub async fn email_exists(pool: &MySqlPool, email: &str) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query!(
+        "SELECT COUNT(*) as count FROM users WHERE email = ?",
+        email
+    )
+    .fetch_one(pool)
+    .await?;
+
+    Ok(result.count > 0)
 }

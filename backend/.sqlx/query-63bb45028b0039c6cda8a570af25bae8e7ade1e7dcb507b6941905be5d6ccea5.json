@@ -1,11 +1,11 @@
 {
   "db_name": "MySQL",
-  "query": "SELECT id as `id_channel!`, name as `name!`\n         FROM channels \n         WHERE ID_server = ? \n         ORDER BY id",
+  "query": "SELECT ID_users as `id!`, password_hash as `hash!` FROM users WHERE email = ?",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id_channel!",
+        "name": "id!",
         "type_info": {
           "type": "Long",
           "flags": "NOT_NULL | PRIMARY_KEY | AUTO_INCREMENT",
@@ -14,11 +14,11 @@
       },
       {
         "ordinal": 1,
-        "name": "name!",
+        "name": "hash!",
         "type_info": {
           "type": "VarString",
           "flags": "NOT_NULL | NO_DEFAULT_VALUE",
-          "max_size": 200
+          "max_size": 1020
         }
       }
     ],
@@ -30,5 +30,5 @@
       false
     ]
   },
-  "hash": "2d2af4740ae48961c9b4d9c3af1245712f5f5255d1610eb1441a4622f8622f94"
+  "hash": "63bb45028b0039c6cda8a570af25bae8e7ade1e7dcb507b6941905be5d6ccea5"
 }

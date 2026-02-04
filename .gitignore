@@ -8,6 +8,9 @@ backend/target
 
 # Ignore some Frontend Files
 frontend/package-lock.json
+frontend/.pnpm-store
+node_modules
+
 
 # Ignore documentation files and coverage reports
 backend/coverage_reports

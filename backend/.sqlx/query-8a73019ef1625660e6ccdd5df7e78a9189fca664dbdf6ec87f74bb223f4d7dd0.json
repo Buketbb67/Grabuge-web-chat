@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "INSERT INTO list_user_and_server (ID_server, ID_user, role) VALUES (?, ?, 'owner')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "8a73019ef1625660e6ccdd5df7e78a9189fca664dbdf6ec87f74bb223f4d7dd0"
+}

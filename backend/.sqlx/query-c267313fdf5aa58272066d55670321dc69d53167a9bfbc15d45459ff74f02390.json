@@ -1,20 +1,11 @@
 {
   "db_name": "MySQL",
-  "query": "SELECT ID_users as `id_user!`, username as `username!`, email as `email!`, statut as `statut!`\n     FROM users \n     WHERE ID_users = ?",
+  "query": "SELECT username, email, statut FROM users WHERE ID_users = ?",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id_user!",
-        "type_info": {
-          "type": "Long",
-          "flags": "NOT_NULL | PRIMARY_KEY | AUTO_INCREMENT",
-          "max_size": 11
-        }
-      },
-      {
-        "ordinal": 1,
-        "name": "username!",
+        "name": "username",
         "type_info": {
           "type": "VarString",
           "flags": "NOT_NULL | NO_DEFAULT_VALUE",
@@ -22,8 +13,8 @@
         }
       },
       {
-        "ordinal": 2,
-        "name": "email!",
+        "ordinal": 1,
+        "name": "email",
         "type_info": {
           "type": "VarString",
           "flags": "NOT_NULL | UNIQUE_KEY | NO_DEFAULT_VALUE",
@@ -31,8 +22,8 @@
         }
       },
       {
-        "ordinal": 3,
-        "name": "statut!",
+        "ordinal": 2,
+        "name": "statut",
         "type_info": {
           "type": "VarString",
           "flags": "",
@@ -46,9 +37,8 @@
     "nullable": [
       false,
       false,
-      false,
       true
     ]
   },
-  "hash": "7b813c03a9b49dac3f91370c1d117afce86c0f349082db95613be3682362fd53"
+  "hash": "c267313fdf5aa58272066d55670321dc69d53167a9bfbc15d45459ff74f02390"
 }

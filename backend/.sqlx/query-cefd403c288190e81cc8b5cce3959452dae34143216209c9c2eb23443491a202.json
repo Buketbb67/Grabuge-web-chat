@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "DELETE FROM list_user_and_server WHERE ID_server = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "cefd403c288190e81cc8b5cce3959452dae34143216209c9c2eb23443491a202"
+}

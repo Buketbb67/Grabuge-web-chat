@@ -43,3 +43,4 @@ CREATE TABLE IF NOT EXISTS messages (
     FOREIGN KEY (ID_channel) REFERENCES channels(id) ON DELETE CASCADE,
     FOREIGN KEY (ID_expeditor) REFERENCES users(ID_users) ON DELETE CASCADE
 );
+

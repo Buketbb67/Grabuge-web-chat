@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "DELETE m FROM messages m JOIN channels c ON m.ID_channel = c.id WHERE c.ID_server = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "863e0703336d9f89aad2e60ba9eb43b326d7dba92b7739adedc584cbc6dd4b58"
+}

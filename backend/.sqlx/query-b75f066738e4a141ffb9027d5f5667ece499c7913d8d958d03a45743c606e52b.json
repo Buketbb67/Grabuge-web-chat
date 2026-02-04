@@ -1,11 +1,11 @@
 {
   "db_name": "MySQL",
-  "query": "SELECT ID_users, password_hash FROM users WHERE email = ?",
+  "query": "SELECT s.ID_servers as id, s.name FROM servers s JOIN list_user_and_server l ON s.ID_servers = l.ID_server WHERE l.ID_user = ?",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "ID_users",
+        "name": "id",
         "type_info": {
           "type": "Long",
           "flags": "NOT_NULL | PRIMARY_KEY | AUTO_INCREMENT",
@@ -14,11 +14,11 @@
       },
       {
         "ordinal": 1,
-        "name": "password_hash",
+        "name": "name",
         "type_info": {
           "type": "VarString",
           "flags": "NOT_NULL | NO_DEFAULT_VALUE",
-          "max_size": 1020
+          "max_size": 400
         }
       }
     ],
@@ -30,5 +30,5 @@
       false
     ]
   },
-  "hash": "f28ce554c7d1c3bdab6f0ca2f7ce50bb65254a60f785f6d35e5d3db78e40fee4"
+  "hash": "b75f066738e4a141ffb9027d5f5667ece499c7913d8d958d03a45743c606e52b"
 }

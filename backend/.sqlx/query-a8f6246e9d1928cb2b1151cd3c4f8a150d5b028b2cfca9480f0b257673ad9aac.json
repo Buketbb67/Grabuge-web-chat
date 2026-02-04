@@ -1,0 +1,24 @@
+{
+  "db_name": "MySQL",
+  "query": "SELECT role FROM list_user_and_server WHERE ID_user = ? AND ID_server = ?",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "role",
+        "type_info": {
+          "type": "String",
+          "flags": "ENUM",
+          "max_size": 24
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "a8f6246e9d1928cb2b1151cd3c4f8a150d5b028b2cfca9480f0b257673ad9aac"
+}

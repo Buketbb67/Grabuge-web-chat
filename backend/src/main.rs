@@ -1,7 +1,11 @@
 mod utils;
 mod db;
+mod handlers;
 mod routes;
 mod api;
+mod services;
+mod errors;
+mod middleware;
 
 use sqlx::mysql::MySqlPoolOptions;
 use std::net::SocketAddr;

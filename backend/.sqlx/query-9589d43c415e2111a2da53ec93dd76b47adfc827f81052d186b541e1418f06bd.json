@@ -1,0 +1,24 @@
+{
+  "db_name": "MySQL",
+  "query": "SELECT ID_server FROM channels WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ID_server",
+        "type_info": {
+          "type": "Long",
+          "flags": "NOT_NULL | MULTIPLE_KEY | NO_DEFAULT_VALUE",
+          "max_size": 11
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9589d43c415e2111a2da53ec93dd76b47adfc827f81052d186b541e1418f06bd"
+}

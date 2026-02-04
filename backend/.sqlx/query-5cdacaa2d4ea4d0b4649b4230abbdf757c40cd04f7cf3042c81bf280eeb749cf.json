@@ -1,6 +1,6 @@
 {
   "db_name": "MySQL",
-  "query": "\n        SELECT \n            s.name as `name!`,\n            COUNT(l.ID_user) as `member_count!`\n        FROM servers s\n        LEFT JOIN list_user_and_server l ON s.ID_servers = l.ID_server\n        WHERE s.ID_servers = ?\n        GROUP BY s.ID_servers, s.name\n        ",
+  "query": "SELECT s.name as `name!`, COUNT(l.ID_user) as `member_count!` FROM servers s \n         LEFT JOIN list_user_and_server l ON s.ID_servers = l.ID_server \n         WHERE s.ID_servers = ? GROUP BY s.ID_servers",
   "describe": {
     "columns": [
       {
@@ -30,5 +30,5 @@
       false
     ]
   },
-  "hash": "a971e3ae2735a247ff606a90bfb12fa6e11e45e798fefa38bb15a71d000d3ce6"
+  "hash": "5cdacaa2d4ea4d0b4649b4230abbdf757c40cd04f7cf3042c81bf280eeb749cf"
 }

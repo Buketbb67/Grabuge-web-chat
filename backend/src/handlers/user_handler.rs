@@ -6,35 +6,33 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use sqlx::MySqlPool;
-use crate::db::user as db_user;
-
-#[derive(Serialize)]
-pub struct UserDetailsResponse {
-    pub username: String,
-    pub email: String,
-    pub statut: String,
-}
-
-// #[derive(Deserialize)]
-// pub struct UpdateStatusPayload {
-//     pub statut: String,
-// }
+use crate::services::user_service;
+use crate::errors::ServiceError;
 
 #[derive(Deserialize)]
 pub struct UpdateRolePayload {
     pub role: String,
 }
 
+#[derive(Serialize)]
+pub struct UserDetailsResponse {
+    pub username: String,
+    pub email: String,
+    pub statut: String,
+    pub servers: Vec<(i32, String)>,
+}
+
 pub async fn get_user_info(
     State(pool): State<MySqlPool>,
     Extension(user_id): Extension<i32>,
 ) -> impl IntoResponse {
-    match db_user::get_user_by_id(&pool, user_id).await {
+    match user_service::get_user_info(&pool, user_id).await {
         Ok(user) => {
             let response = UserDetailsResponse {
                 username: user.username,
                 email: user.email,
-                statut: user.statut.unwrap_or_else(|| "offline".to_string()),
+                statut: user.status,
+                servers: user.servers,
             };
             (StatusCode::OK, Json(response)).into_response()
         }
@@ -42,24 +40,15 @@ pub async fn get_user_info(
     }
 }
 
-// pub async fn update_status(
-//     State(pool): State<MySqlPool>,
-//     Extension(user_id): Extension<i32>,
-//     Json(payload): Json<UpdateStatusPayload>,
-// ) -> impl IntoResponse {
-//     match db_user::update_user_status(&pool, user_id, &payload.statut).await {
-//         Ok(rows) if rows > 0 => StatusCode::OK.into_response(),
-//         _ => (StatusCode::INTERNAL_SERVER_ERROR, "Failed to update status").into_response(),
-//     }
-// }
-
 pub async fn update_member_role(
     State(pool): State<MySqlPool>,
+    Extension(actor_id): Extension<i32>,
     Path((server_id, user_id)): Path<(i32, i32)>,
     Json(payload): Json<UpdateRolePayload>,
 ) -> impl IntoResponse {
-    match db_user::update_member_role_in_db(&pool, server_id, user_id, &payload.role).await {
-        Ok(rows) if rows > 0 => StatusCode::OK.into_response(),
-        _ => (StatusCode::NOT_FOUND, "Member or server not found").into_response(),
+    match user_service::change_user_role(&pool, actor_id, user_id, server_id, &payload.role).await {
+        Ok(_) => StatusCode::OK.into_response(),
+        Err(ServiceError::NotOwner) => (StatusCode::FORBIDDEN, "Not authorized").into_response(),
+        _ => (StatusCode::INTERNAL_SERVER_ERROR, "Failed to update role").into_response(),
     }
 }

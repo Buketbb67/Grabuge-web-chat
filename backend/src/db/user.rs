@@ -1,19 +1,44 @@
 use sqlx::MySqlPool;
 
-pub struct DbUser {
+// pub struct DbUser {
+//     pub username: String,
+//     pub statut: Option<String>,
+// }
+
+pub struct DbUserSession {
     pub username: String,
     pub email: String,
     pub statut: Option<String>,
 }
 
-pub async fn get_user_by_id(pool: &MySqlPool, user_id: i32) -> Result<DbUser, sqlx::Error> {
+// pub async fn get_user_by_id(pool: &MySqlPool, user_id: i32) -> Result<DbUser, sqlx::Error> {
+//     sqlx::query_as!(
+//         DbUser,
+//         "SELECT username, statut FROM users WHERE ID_users = ?",
+//         user_id
+//     )
+//     .fetch_one(pool)
+//     .await
+// }
+
+pub async fn get_user_session_db(pool: &MySqlPool, user_id: i32) -> Result<DbUserSession, sqlx::Error> {
     sqlx::query_as!(
-        DbUser,
+        DbUserSession,
         "SELECT username, email, statut FROM users WHERE ID_users = ?",
         user_id
     )
     .fetch_one(pool)
     .await
+}
+
+pub async fn user_exists(pool: &MySqlPool, user_id: i32) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query!(
+        "SELECT COUNT(*) as count FROM users WHERE ID_users = ?",
+        user_id
+    )
+    .fetch_one(pool)
+    .await?;
+    Ok(result.count > 0)
 }
 
 // pub async fn update_user_status(pool: &MySqlPool, user_id: i32, status: &str) -> Result<u64, sqlx::Error> {

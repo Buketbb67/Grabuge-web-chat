@@ -33,3 +33,14 @@ pub async fn login_user_db(
 
     Ok(row.map(|r| (r.id, r.hash)))
 }
+
+pub async fn email_exists(pool: &MySqlPool, email: &str) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query!(
+        "SELECT COUNT(*) as count FROM users WHERE email = ?",
+        email
+    )
+    .fetch_one(pool)
+    .await?;
+
+    Ok(result.count > 0)
+}

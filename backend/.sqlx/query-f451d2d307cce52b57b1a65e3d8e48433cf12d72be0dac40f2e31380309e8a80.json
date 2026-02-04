@@ -1,0 +1,34 @@
+{
+  "db_name": "MySQL",
+  "query": "SELECT u.username, l.role FROM users u JOIN list_user_and_server l ON u.ID_users = l.ID_user WHERE l.ID_server = ?",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "username",
+        "type_info": {
+          "type": "VarString",
+          "flags": "NOT_NULL | NO_DEFAULT_VALUE",
+          "max_size": 200
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "role",
+        "type_info": {
+          "type": "String",
+          "flags": "ENUM",
+          "max_size": 24
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "f451d2d307cce52b57b1a65e3d8e48433cf12d72be0dac40f2e31380309e8a80"
+}

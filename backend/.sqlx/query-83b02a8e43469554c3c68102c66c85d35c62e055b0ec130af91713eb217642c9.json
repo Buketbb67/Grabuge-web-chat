@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "DELETE FROM channels WHERE ID_server = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "83b02a8e43469554c3c68102c66c85d35c62e055b0ec130af91713eb217642c9"
+}

@@ -1,11 +1,11 @@
 {
   "db_name": "MySQL",
-  "query": "SELECT id as `id_channel!`, name as `name!`\n         FROM channels \n         WHERE ID_server = ? \n         ORDER BY id",
+  "query": "SELECT s.ID_servers as id, s.name FROM servers s JOIN list_user_and_server l ON s.ID_servers = l.ID_server WHERE l.ID_user = ?",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id_channel!",
+        "name": "id",
         "type_info": {
           "type": "Long",
           "flags": "NOT_NULL | PRIMARY_KEY | AUTO_INCREMENT",
@@ -14,11 +14,11 @@
       },
       {
         "ordinal": 1,
-        "name": "name!",
+        "name": "name",
         "type_info": {
           "type": "VarString",
           "flags": "NOT_NULL | NO_DEFAULT_VALUE",
-          "max_size": 200
+          "max_size": 400
         }
       }
     ],
@@ -30,5 +30,5 @@
       false
     ]
   },
-  "hash": "2d2af4740ae48961c9b4d9c3af1245712f5f5255d1610eb1441a4622f8622f94"
+  "hash": "b75f066738e4a141ffb9027d5f5667ece499c7913d8d958d03a45743c606e52b"
 }

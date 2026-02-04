@@ -1,11 +1,11 @@
 {
   "db_name": "MySQL",
-  "query": "SELECT u.username, l.role \n         FROM users u \n         JOIN list_user_and_server l ON u.ID_users = l.ID_user \n         WHERE l.ID_server = ?",
+  "query": "SELECT name as `name!`, (SELECT COUNT(*) FROM messages WHERE ID_channel = ?) as `count!` FROM channels WHERE id = ?",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "username",
+        "name": "name!",
         "type_info": {
           "type": "VarString",
           "flags": "NOT_NULL | NO_DEFAULT_VALUE",
@@ -14,21 +14,21 @@
       },
       {
         "ordinal": 1,
-        "name": "role",
+        "name": "count!",
         "type_info": {
-          "type": "String",
-          "flags": "ENUM",
-          "max_size": 24
+          "type": "LongLong",
+          "flags": "BINARY",
+          "max_size": 21
         }
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 2
     },
     "nullable": [
       false,
       true
     ]
   },
-  "hash": "42804114b827506be2bc8cf6221b674643d1cf2fbe87a42f7a78ed09fc80c480"
+  "hash": "e6152ee7bc3a7c6976414584676709f906ccf031930c863480f22e249b00cd52"
 }

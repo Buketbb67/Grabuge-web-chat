@@ -1,20 +1,13 @@
-use axum::{
-    extract::{Json, State, Path},
-    http::StatusCode,
-    response::IntoResponse,
-    Extension,
-};
+use axum::{extract::{Json, State, Path}, http::StatusCode, response::IntoResponse, Extension};
 use serde::{Deserialize, Serialize};
 use sqlx::MySqlPool;
-use crate::db::messages as db_messages;
+use crate::services::message_service;
+use crate::errors::ServiceError;
 
-#[derive(Deserialize)]
-pub struct CreateMessage {
-    pub message: String,
-}
+#[derive(Deserialize)] pub struct CreateMessage { pub message: String }
 
 #[derive(Serialize)]
-pub struct MessageInfo {
+pub struct MessageResponse {
     pub id_message: i32,
     pub id_expeditor: i32,
     pub username: String, 
@@ -28,12 +21,10 @@ pub async fn send_message(
     Path(channel_id): Path<i32>,
     Json(payload): Json<CreateMessage>,
 ) -> impl IntoResponse {
-    match db_messages::send_message_db(&pool, user_id,channel_id, payload.message).await {
-        Ok(res) => (StatusCode::CREATED, Json(res)).into_response(),
-        Err(e) => {
-            eprintln!("DB Error: {}", e);
-            (StatusCode::INTERNAL_SERVER_ERROR, "Failed to send message").into_response()
-        }
+    match message_service::create_message(&pool, user_id, channel_id, payload.message).await {
+        Ok(id) => (StatusCode::CREATED, Json(id)).into_response(),
+        Err(ServiceError::NotChannelMember) => (StatusCode::FORBIDDEN, "Not a member").into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
 
@@ -42,38 +33,29 @@ pub async fn delete_message(
     Extension(user_id): Extension<i32>,
     Path(message_id): Path<i32>,
 ) -> impl IntoResponse {
-    match db_messages::delete_message_db(&pool, user_id, message_id).await {
-        Ok(rows) if rows > 0 => StatusCode::OK.into_response(),
-        Ok(_) => (StatusCode::NOT_FOUND, "Message not found").into_response(),
-        Err(e) => {
-            eprintln!("DB Error: {}", e);
-            (StatusCode::NOT_FOUND, "Message not found or unauthorized").into_response()
-        }
+    match message_service::delete_message(&pool, user_id, message_id).await {
+        Ok(_) => StatusCode::OK.into_response(),
+        Err(_) => (StatusCode::NOT_FOUND, "Message not found or unauthorized").into_response(),
     }
 }
 
 pub async fn get_channel_messages(
     State(pool): State<MySqlPool>,
+    Extension(user_id): Extension<i32>,
     Path(channel_id): Path<i32>,
 ) -> impl IntoResponse {
-    match db_messages::get_channel_messages_db(&pool, channel_id).await {
+    match message_service::get_channel_messages(&pool, user_id, channel_id).await {
         Ok(data) => {
-            let messages: Vec<MessageInfo> = data
-                .into_iter()
-                .map(|(id, exp, user, msg, date)| MessageInfo {
-                    id_message: id,
-                    id_expeditor: exp,
-                    username: user,
-                    message: msg,
-                    send_date: date.to_string(),
-                })
-                .collect();
-
-            (StatusCode::OK, Json(messages)).into_response()
+            let res: Vec<MessageResponse> = data.into_iter().map(|m| MessageResponse {
+                id_message: m.id_message,
+                id_expeditor: m.id_expeditor,
+                username: m.username,
+                message: m.content,
+                send_date: m.send_date.format("%Y-%m-%d %H:%M:%S").to_string(),
+            }).collect();
+            (StatusCode::OK, Json(res)).into_response()
         }
-        Err(e) => {
-            eprintln!("DB Error: {}", e);
-            (StatusCode::INTERNAL_SERVER_ERROR, "Failed to fetch messages").into_response()
-        }
+        Err(ServiceError::NotChannelMember) => StatusCode::FORBIDDEN.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }

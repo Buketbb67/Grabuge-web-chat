@@ -1,4 +1,5 @@
 use sqlx::MySqlPool;
+use sqlx::types::chrono::NaiveDateTime;
 
 pub async fn send_message_db(
     pool: &MySqlPool,
@@ -37,8 +38,8 @@ pub async fn delete_message_db(
 pub async fn get_channel_messages_db(
     pool: &MySqlPool,
     channel_id: i32,
-) -> Result<Vec<(i32, i32, String, String, sqlx::types::chrono::NaiveDateTime)>, sqlx::Error> {
-    let result = sqlx::query!(
+) -> Result<Vec<(i32, i32, String, String, NaiveDateTime)>, sqlx::Error> {
+    let rows = sqlx::query!(
         r#"
         SELECT 
             m.id as `id_message!`, 
@@ -55,16 +56,27 @@ pub async fn get_channel_messages_db(
         channel_id
     )
     .fetch_all(pool)
-    .await?
-    .into_iter()
-    .map(|r| (
+    .await?;
+
+    Ok(rows.into_iter().map(|r| (
         r.id_message, 
         r.id_expeditor, 
         r.username,
         r.message, 
         r.send_date
-    ))
-    .collect();
-
-    Ok(result)
+    )).collect())
 }
+
+// pub async fn delete_messages_by_user(
+//     pool: &MySqlPool,
+//     user_id: i32,
+// ) -> Result<u64, sqlx::Error> {
+//     let result = sqlx::query!(
+//         "DELETE FROM messages WHERE ID_expeditor = ?",
+//         user_id
+//     )
+//     .execute(pool)
+//     .await?;
+    
+//     Ok(result.rows_affected())
+// }

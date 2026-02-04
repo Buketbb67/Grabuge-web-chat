@@ -33,14 +33,13 @@ pub fn create(user_id: &str) -> Result<String, StatusCode> {
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 
-#[allow(dead_code)]
-pub fn is_valid(token: &str) -> Result<Claims, StatusCode> {
+pub fn is_valid(token: &str) -> Result<String, StatusCode> {
     let secret = env::var("JWT_SECRET").expect("JWT_SECRET must be set");
     decode::<Claims>(
         token,
         &DecodingKey::from_secret(secret.as_ref()),
         &Validation::default(), 
     )
-    .map(|data| data.claims)
+    .map(|data| data.claims.sub)
     .map_err(|_| StatusCode::UNAUTHORIZED)
 }

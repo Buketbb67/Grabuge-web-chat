@@ -30,12 +30,12 @@ pub async fn auth_middleware(
         _ => return Err(StatusCode::UNAUTHORIZED),
     };
 
-    let claims = jwt::is_valid(token)
+    let user_id_str = jwt::is_valid(token)
         .map_err(|_| StatusCode::UNAUTHORIZED)?;
 
     // --- LA CORRECTION ICI ---
-    // On convertit la String "1" en nombre 1
-    let user_id = claims.sub.parse::<i32>()
+    // On convertit directement la String reçue en nombre i32
+    let user_id = user_id_str.parse::<i32>()
         .map_err(|_| StatusCode::UNAUTHORIZED)?;
 
     // On insère l'i32, pas la String

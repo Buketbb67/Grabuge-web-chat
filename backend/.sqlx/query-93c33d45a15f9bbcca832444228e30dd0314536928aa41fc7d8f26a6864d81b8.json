@@ -1,0 +1,24 @@
+{
+  "db_name": "MySQL",
+  "query": "SELECT username FROM users WHERE ID_users = ?",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "username",
+        "type_info": {
+          "type": "VarString",
+          "flags": "NOT_NULL | NO_DEFAULT_VALUE",
+          "max_size": 200
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "93c33d45a15f9bbcca832444228e30dd0314536928aa41fc7d8f26a6864d81b8"
+}

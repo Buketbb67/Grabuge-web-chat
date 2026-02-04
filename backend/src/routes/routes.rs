@@ -12,13 +12,12 @@ use axum::middleware::from_fn;
 use crate::handlers::*;
 
 pub fn create_routes(pool: MySqlPool) -> (Router, SocketIo) {
-    let (layer, io) = SocketIo::new_layer();
-    let pool_clone = pool.clone();
+    let (layer, io) = SocketIo::builder()
+        .with_state(pool.clone()) 
+        .build_layer();
 
     io.ns("/", move |socket: SocketRef| {
-        let pool_for_socket = pool_clone.clone();
         async move {
-            socket.extensions.insert(pool_for_socket);
             ws::on_connect(socket).await;
         }
     });

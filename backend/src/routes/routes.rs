@@ -9,15 +9,26 @@ use socketioxide::{SocketIo, extract::SocketRef};
 use crate::api::web_socket::{self as ws};
 use crate::middleware::auth_middleware::auth_middleware;
 use axum::middleware::from_fn;
-use crate::handlers::*;
+
+use crate::handlers::{
+    channel_handler,
+    server_handler,
+    message_handler,
+    user_handler,
+    auth_handler,
+};
 
 pub fn create_routes(pool: MySqlPool) -> (Router, SocketIo) {
-    let (layer, io) = SocketIo::builder()
-        .with_state(pool.clone()) 
-        .build_layer();
+    let (layer, io) = SocketIo::new_layer();
+    
+    let pool_for_ws = pool.clone();
 
     io.ns("/", move |socket: SocketRef| {
+        let pool_socket = pool_for_ws.clone();
+        
         async move {
+            socket.extensions.insert(pool_socket);
+            
             ws::on_connect(socket).await;
         }
     });
@@ -33,14 +44,12 @@ pub fn create_routes(pool: MySqlPool) -> (Router, SocketIo) {
         .nest("/auth", auth_routes())
         .nest("/servers", server_routes())
         .nest("/channels", channel_routes())
-        .nest("/messages", message_routes())
         .layer(layer)
         .layer(cors)
         .with_state(pool);
-        
+
     (app, io)
 }
-
 fn auth_routes() -> Router<MySqlPool> {
     Router::new()
         .route("/register", post(auth_handler::create_user))
@@ -51,7 +60,7 @@ fn server_routes() -> Router<MySqlPool> {
     Router::new()
         .route("/", post(server_handler::create_server))
         .route("/user/{id}", get(server_handler::get_user_servers))
-        .route("/{server_id}", get(server_handler::get_server_details))
+        .route("/{server_id}", get(server_handler::get_server_details)) // Attention aux accolades
         .route("/{server_id}", delete(server_handler::delete_server))
         .route("/{server_id}", put(server_handler::update_server))
         .route("/{server_id}/members", get(server_handler::list_server_members))
@@ -70,11 +79,5 @@ fn channel_routes() -> Router<MySqlPool> {
         .route("/{id}/messages", get(message_handler::get_channel_messages))
         .route("/{id}", get(channel_handler::get_channel_details))
         .route("/{id}", put(channel_handler::update_channel))
-        .route_layer(from_fn(auth_middleware))
-}
-
-fn message_routes() -> Router<MySqlPool> {
-    Router::new()
-        .route("/{id}", delete(message_handler::delete_message))
         .route_layer(from_fn(auth_middleware))
 }

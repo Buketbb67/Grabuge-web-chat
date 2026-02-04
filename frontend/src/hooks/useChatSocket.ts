@@ -9,13 +9,14 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
   const [isConnected, setIsConnected] = useState(false);
   const socketRef = useRef<Socket | null>(null);
 
-  // 1. Connexion / Déconnexion
   useEffect(() => {
     if (!token) return;
 
-    // On passe le token en query param pour éviter les soucis de version socketioxide
+    // MODIFICATION IMPORTANTE : 
+    // On utilise 'query' au lieu de 'auth' pour passer le token dans l'URL.
+    // Cela matche le backend qui lit `socket.req_parts().uri.query()`.
     const socket = io(SOCKET_URL, {
-      query: { token },
+      query: { token }, // <--- CHANGEMENT ICI
       transports: ["websocket"],
       reconnectionAttempts: 5,
     });
@@ -28,20 +29,22 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
       socket.emit("join_channel", { channel_id: currentChannelId });
     });
 
+    socket.on("connect_error", (err) => {
+      console.error("[WS] Erreur:", err.message);
+      setIsConnected(false);
+    });
+
     socket.on("disconnect", () => setIsConnected(false));
     
-    // Écoute des nouveaux messages
     socket.on("new_message", (payload: any) => {
-      // Mapping des données brutes vers notre type Message
       const newMessage: Message = {
         id: payload.id,
         content: payload.content,
         created_at: payload.created_at,
         user_id: payload.user_id,
         username: payload.username || `User_${payload.user_id}`,
-        isSystem: payload.user_id === 0, // ID 0 réservé au bot
+        isSystem: payload.user_id === 0,
       };
-
       setMessages((prev) => [...prev, newMessage]);
     });
 
@@ -50,7 +53,7 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
     };
   }, [token]);
 
-  // 2. Gestion du changement de channel
+  // Gestion changement channel
   useEffect(() => {
     if (socketRef.current?.connected) {
       setMessages([]);
@@ -58,7 +61,7 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
     }
   }, [currentChannelId]);
 
-  // 3. Fonction d'envoi de message (stable)
+  // Envoi message
   const sendMessage = useCallback((content: string) => {
     if (socketRef.current?.connected) {
       socketRef.current.emit("send_message", {

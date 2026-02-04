@@ -10,26 +10,25 @@ export interface Message {
   isSystem?: boolean; // Calculé côté front si user_id === 0
 }
 
-// Structure d'un utilisateur (DB)
-export interface User {
+export interface Server {
   id: number;
-  username: string;
-  isOnline: boolean;
-  isAdmin?: boolean;
+  name: string;
+  role?: string; // "owner", "admin", "member"
+  unreadCount?: number;
+  isPrivate?: boolean;
 }
 
-// Structure d'un channel (DB)
 export interface Channel {
   id: number;
   name: string;
   type: 'public' | 'private';
   unreadCount?: number;
 }
-// Structure d'un serveur (DB)
-export interface Server {
+
+export interface User {
   id: number;
-  name: string;
-  icon?: string; // Pour l'affichage futur d'une icône
-  unreadCount?: number;
-  isPrivate?: boolean;
+  username: string;
+  isOnline: boolean;
+  isAdmin?: boolean;
+  role?: string;
 }

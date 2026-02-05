@@ -2,8 +2,9 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { io, Socket } from "socket.io-client";
 import { Message } from "../types/chat";
 import { MessageService } from "../services/message.service";
+import { API_URL } from "../config";
 
-const SOCKET_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
+const SOCKET_URL = API_URL;
 
 export function useChatSocket(token: string | null, currentChannelId: number) {
   const [messages, setMessages] = useState<Message[]>([]);

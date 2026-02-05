@@ -74,5 +74,8 @@ pub async fn get_channel_messages(
             send_date: DateTime::from_naive_utc_and_offset(date, Utc),
             content: msg,
         })
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
         .collect())
 }

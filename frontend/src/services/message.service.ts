@@ -4,7 +4,6 @@ import { Message } from "../types/chat";
 export const MessageService = {
   getChannelMessages: async (channelId: number): Promise<Message[]> => {
     const response = await api.get<any[]>(`/channels/${channelId}/messages`);
-
     return response.data.map((msg) => ({
       id: msg.id_message.toString(),
       content: msg.message,
@@ -14,4 +13,8 @@ export const MessageService = {
       isSystem: false,
     }));
   },
+
+  deleteMessage: async (messageId: string): Promise<void> => {
+    await api.delete(`/messages/${messageId}`);
+  }
 };

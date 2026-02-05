@@ -31,6 +31,11 @@ pub async fn list_server_members_db(pool: &MySqlPool, server_id: i32) -> Result<
     Ok(rows.into_iter().map(|r| (r.username, r.role.unwrap_or_else(|| "member".to_string()))).collect())
 }
 
+pub async fn get_user_role(pool: &MySqlPool, user_id: i32, server_id: i32) -> Result<String, sqlx::Error> {
+    let res = sqlx::query!("SELECT role FROM list_user_and_server WHERE ID_user = ? AND ID_server = ?", user_id, server_id).fetch_one(pool).await?;
+    Ok(res.role.unwrap_or_else(|| "member".to_string()))
+}
+
 pub async fn server_exists(pool: &MySqlPool, server_id: i32) -> Result<bool, sqlx::Error> {
     let res = sqlx::query!("SELECT COUNT(*) as count FROM servers WHERE ID_servers = ?", server_id).fetch_one(pool).await?;
     Ok(res.count > 0)
@@ -51,17 +56,10 @@ pub async fn has_another_owner(pool: &MySqlPool, user_id: i32, server_id: i32) -
     Ok(res.count > 0)
 }
 
-pub async fn get_user_role(pool: &MySqlPool, user_id: i32, server_id: i32) -> Result<String, sqlx::Error> {
-    let res = sqlx::query!("SELECT role FROM list_user_and_server WHERE ID_user = ? AND ID_server = ?", user_id, server_id).fetch_one(pool).await?;
-    Ok(res.role.unwrap_or_else(|| "member".to_string()))
-}
-
 pub async fn get_servers_by_user(pool: &MySqlPool, user_id: i32) -> Result<Vec<(i32, String)>, sqlx::Error> {
     let rows = sqlx::query!("SELECT s.ID_servers as id, s.name FROM servers s JOIN list_user_and_server l ON s.ID_servers = l.ID_server WHERE l.ID_user = ?", user_id).fetch_all(pool).await?;
     Ok(rows.into_iter().map(|r| (r.id, r.name)).collect())
 }
-
-
 
 pub async fn join_server_db(pool: &MySqlPool, server_id: i32, user_id: i32) -> Result<u64, sqlx::Error> {
     let res = sqlx::query!("INSERT INTO list_user_and_server (ID_server, ID_user, role) VALUES (?, ?, 'member')", server_id, user_id).execute(pool).await?;

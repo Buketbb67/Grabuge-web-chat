@@ -70,6 +70,7 @@ fn server_routes() -> Router<MySqlPool> {
         .route("/{server_id}/leave", delete(server_handler::leave_server))
         .route("/{server_id}/channels", post(channel_handler::create_channel))
         .route("/{server_id}/channels", get(channel_handler::get_server_channels))
+        .route("/{id}/members/{user_id}", get(server_handler::get_user_role))
         .route("/{id}/members/{user_id}", put(user_handler::update_member_role))
         .route("/{server_id}/invite", post(invite_handler::create_invite_code))
         .route_layer(from_fn(auth_middleware))

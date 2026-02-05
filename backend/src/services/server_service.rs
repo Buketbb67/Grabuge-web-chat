@@ -66,3 +66,21 @@ pub async fn list_members(pool: &MySqlPool, user_id: i32, server_id: i32) -> Res
 pub async fn get_user_servers(pool: &MySqlPool, user_id: i32) -> Result<Vec<(i32, String)>, ServiceError> {
     db_servers::get_servers_by_user(pool, user_id).await.map_err(|_| ServiceError::DatabaseError)
 }
+
+pub async fn get_user_role(
+    pool: &MySqlPool,
+    actor_id: i32,
+    server_id: i32,
+    target_user_id: i32
+) -> Result<String, ServiceError> {
+    if !db_servers::user_is_in_server(pool, actor_id, server_id).await.map_err(|_| ServiceError::DatabaseError)? {
+        return Err(ServiceError::NotServerMember);
+    }
+
+    db_servers::get_user_role(pool, target_user_id, server_id)
+        .await
+        .map_err(|e| match e {
+            sqlx::Error::RowNotFound => ServiceError::UserNotFound,
+            _ => ServiceError::DatabaseError,
+        })
+}

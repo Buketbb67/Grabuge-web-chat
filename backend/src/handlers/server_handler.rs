@@ -12,7 +12,7 @@ use crate::errors::ServiceError;
 #[derive(Deserialize)] pub struct UpdateServer { pub name: String }
 #[derive(Serialize)] pub struct UserServer { pub id_serv: i32, pub name: String }
 
-#[derive(Deserialize)] pub struct JoinServerPayload { pub code: String}
+#[derive(Deserialize)] pub struct JoinServerPayload { pub code: String }
 
 pub async fn create_server(State(pool): State<MySqlPool>, Extension(user_id): Extension<i32>, Json(payload): Json<CreateServer>) -> impl IntoResponse {
     match server_service::create_server(&pool, user_id, payload.name).await {
@@ -82,9 +82,28 @@ pub async fn leave_server(State(pool): State<MySqlPool>, Extension(user_id): Ext
     }
 }
 
-pub async fn get_user_servers(State(pool): State<MySqlPool>, Path(id): Path<i32>) -> impl IntoResponse {
-    match server_service::get_user_servers(&pool, id).await {
-        Ok(servers) => (StatusCode::OK, Json(servers.into_iter().map(|(id_serv, name)| UserServer { id_serv, name }).collect::<Vec<_>>())).into_response(),
+pub async fn get_user_servers(
+    State(pool): State<MySqlPool>,
+    Extension(user_id): Extension<i32>,
+) -> impl IntoResponse {
+    match server_service::get_user_servers(&pool, user_id).await {
+        Ok(servers) => (
+            StatusCode::OK, 
+            Json(servers.into_iter().map(|(id_serv, name)| UserServer { id_serv, name }).collect::<Vec<_>>())
+        ).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+pub async fn get_user_role(
+    State(pool): State<MySqlPool>,
+    Extension(actor_id): Extension<i32>,
+    Path((server_id, target_id)): Path<(i32, i32)>,
+) -> impl IntoResponse {
+    match server_service::get_user_role(&pool, actor_id, server_id, target_id).await {
+        Ok(role) => (StatusCode::OK, Json(role)).into_response(),
+        Err(ServiceError::NotServerMember) => StatusCode::FORBIDDEN.into_response(),
+        Err(ServiceError::UserNotFound) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }

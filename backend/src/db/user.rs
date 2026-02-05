@@ -68,3 +68,8 @@ pub async fn update_member_role_in_db(
     .await?;
     Ok(result.rows_affected())
 }
+
+pub async fn delete_user_db(pool: &MySqlPool, user_id: i32) -> Result<u64, sqlx::Error> {
+    let res = sqlx::query!("DELETE FROM users WHERE ID_users = ?", user_id).execute(pool).await?;
+    Ok(res.rows_affected())
+}

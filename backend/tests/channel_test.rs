@@ -1,4 +1,3 @@
-//test in server delete server channels
 #[cfg(test)]
 
 mod channel_tests {
@@ -112,7 +111,7 @@ mod channel_tests {
         let result = db::servers::delete_server_db(&pool, id_server).await;
 
         //Delete channel
-        let result = db::channels::delete_channel_db(&pool, id_channel);
+        let result = db::channels::delete_channel_db(&pool, id_channel).await;
 
 
     }
@@ -158,11 +157,11 @@ mod channel_tests {
         let result = db::servers::delete_server_db(&pool, id_server).await;
 
         //Delete channel
-        let result = db::channels::delete_channel_db(&pool, id_channel);
+        let result = db::channels::delete_channel_db(&pool, id_channel).await;
 
     }
 
-    ///Test the function that return the id of the server
+    ///Test the function that return the id of the server and get chanel details
     #[tokio::test]
     async fn test_get_server_id() {
         //First, initialize connection to Database
@@ -219,9 +218,10 @@ mod channel_tests {
         let result = db::servers::delete_server_db(&pool, id_server).await;
 
         //Delete channel
-        let result = db::channels::delete_channel_db(&pool, id_channel);
-        let result = db::channels::delete_channel_db(&pool, id_channel_2);
-
+        let result = db::channels::delete_channel_db(&pool, id_channel).await;
+        assert!(result.is_ok(), "Function did not terminate correctly");
+        let result = db::channels::delete_channel_db(&pool, id_channel_2).await;
+        assert!(result.is_ok(), "Function did not terminate correctly");
 
     }
 
@@ -280,4 +280,132 @@ mod channel_tests {
 
     }
 
+    ///Test the creation of a channel inside a server and the function that deletes it
+    #[tokio::test]
+    async fn test_delete_servers_channel() {
+        //First, initialize connection to Database
+        dotenvy::dotenv().ok();
+        let database_url = std::env::var("DATABASE_URL")
+            .expect("DATABASE_URL must be set");
+        
+        let pool = MySqlPoolOptions::new()
+            .max_connections(5)
+            .connect(&database_url)
+            .await
+            .unwrap();
+
+        //Now create a user
+        let result = db::auth::create_user_db(&pool, "Sudo_delete_server_chans".to_string(),
+        "sudo_delete_server_chans@sudo_delete_server_chans.com".to_string(),
+        "sudo_delete_server_chans".to_string()).await;
+        let id_user = result.unwrap() as i32;
+
+        //Create server
+        let serv_name = "Test_delete_server_chans".to_string();
+        let server = db::servers::create_server_db(&pool, id_user, serv_name).await;
+        assert!(server.is_ok(), "Function did not terminate correctly");
+        let id_server = server.unwrap() as i32;
+
+        //Create channel
+        let channel_name = "chan_delete_server_chans".to_string();
+        let server = db::channels::create_channel_db(&pool,channel_name,id_server).await;
+        assert!(server.is_ok(), "Function did not terminate correctly");
+        let id_channel = server.unwrap() as i32;
+
+        //Create channel
+        let channel_name = "chan_delete_server_chans_2".to_string();
+        let server = db::channels::create_channel_db(&pool,channel_name,id_server).await;
+        assert!(server.is_ok(), "Function did not terminate correctly");
+        let id_channel_2 = server.unwrap() as i32;
+
+        //Delete channel
+        let result = db::servers::delete_server_channels(&pool, id_server).await;
+        assert!(result.is_ok(), "Function did not terminate correctly");
+
+        //Check if deleted
+        let channels = db::channels::get_server_channels_db(&pool, id_server).await;
+        let chan_details = channels.unwrap();
+        assert_eq!(chan_details.len(),0);
+
+        //Delete user
+        let result = db::user::delete_user_db(&pool, id_user).await;
+
+        //Delete server
+        let result = db::servers::delete_server_db(&pool, id_server).await;
+
+        //Delete channel
+        let result = db::channels::delete_channel_db(&pool, id_channel).await;
+
+    }
+
+    ///Test the function that return the nb of message in channel
+    #[tokio::test]
+    async fn test_get_channel_details() {
+        //First, initialize connection to Database
+        dotenvy::dotenv().ok();
+        let database_url = std::env::var("DATABASE_URL")
+            .expect("DATABASE_URL must be set");
+        
+        let pool = MySqlPoolOptions::new()
+            .max_connections(5)
+            .connect(&database_url)
+            .await
+            .unwrap();
+
+        //Now create a user
+        let result = db::auth::create_user_db(&pool, "Sudo_details_channel".to_string(),
+        "sudo_details_channel@sudo_details_channel.com".to_string(),
+        "sudo_details_channel".to_string()).await;
+        let id_user = result.unwrap() as i32;
+
+        //Create server
+        let serv_name = "Test_details_channel".to_string();
+        let server = db::servers::create_server_db(&pool, id_user, serv_name).await;
+        assert!(server.is_ok(), "Function did not terminate correctly");
+        let id_server = server.unwrap() as i32;
+
+        //Create channel
+        let channel_name = "chan_details_channel".to_string();
+        let server = db::channels::create_channel_db(&pool,channel_name,id_server).await;
+        assert!(server.is_ok(), "Function did not terminate correctly");
+        let id_channel = server.unwrap() as i32;
+
+        //Check nb of message in this channel
+        let result = db::channels::get_channel_details_db(&pool, id_channel).await;
+        assert!(result.is_ok(), "Function did not terminate correctly");
+        let details = result.unwrap();
+        assert_eq!(details.0,"chan_details_channel".to_string());
+        assert_eq!(details.1,0);
+
+        //Send a message
+        let message = "Salut c'est Franck Leboeuf.".to_string();
+        let result = db::messages::send_message_db(&pool,id_user,id_channel,message).await;
+        let id_message = result.unwrap() as i32;
+
+        //Check nb of message in this channel
+        let result = db::channels::get_channel_details_db(&pool, id_channel).await;
+        assert!(result.is_ok(), "Function did not terminate correctly");
+        let details = result.unwrap();
+        assert_eq!(details.0,"chan_details_channel".to_string());
+        assert_eq!(details.1,1);
+
+        //Delete channel
+        let result = db::servers::delete_server_channels(&pool, id_server).await;
+        assert!(result.is_ok(), "Function did not terminate correctly");
+
+        //Check if deleted
+        let channels = db::channels::get_server_channels_db(&pool, id_server).await;
+        let chan_details = channels.unwrap();
+        assert_eq!(chan_details.len(),0);
+
+        //Delete user
+        let result = db::user::delete_user_db(&pool, id_user).await;
+
+        //Delete server
+        let result = db::servers::delete_server_db(&pool, id_server).await;
+
+        //Delete channel
+        let result = db::channels::delete_channel_db(&pool, id_channel).await;
+
+    }
 }

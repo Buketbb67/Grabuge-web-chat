@@ -1,5 +1,7 @@
 #[cfg(test)]
 mod tests {
+    use std::result;
+
     use sqlx::{mysql::MySqlPoolOptions};
     use grabuge::db::{self};
     use dotenvy;
@@ -69,7 +71,7 @@ mod tests {
 
     }
 
-    ///Test the function get_user_session_db
+    ///Test the function get_user_session_db and check email exist
     #[tokio::test]
     async fn test_get_user_session_db() {
         //First, initialize connection to Database
@@ -88,6 +90,14 @@ mod tests {
         "sudo_user_session@sudo_user_session.com".to_string(),
         "sudo__user_session".to_string()).await;
         let id_user = result.unwrap() as i32;
+
+        //Check if the emaill exist
+        let email = "sudo_user_session@sudo_user_session.com".to_string();
+        let result = db::auth::email_exists(&pool, &email).await;
+        assert!(result.unwrap(),"Email does not exist");
+        let email = "sudo_user_session@sudo.com".to_string();
+        let result = db::auth::email_exists(&pool, &email).await;
+        assert!(!result.unwrap(),"Email does exist");
 
         //Retrieve the data from get_user_session_db
         let result = db::user::get_user_session_db(&pool, id_user).await;

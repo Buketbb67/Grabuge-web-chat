@@ -61,8 +61,6 @@ pub async fn get_servers_by_user(pool: &MySqlPool, user_id: i32) -> Result<Vec<(
     Ok(rows.into_iter().map(|r| (r.id, r.name)).collect())
 }
 
-
-
 pub async fn join_server_db(pool: &MySqlPool, server_id: i32, user_id: i32) -> Result<u64, sqlx::Error> {
     let res = sqlx::query!("INSERT INTO list_user_and_server (ID_server, ID_user, role) VALUES (?, ?, 'member')", server_id, user_id).execute(pool).await?;
     Ok(res.rows_affected())

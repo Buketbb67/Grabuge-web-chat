@@ -76,3 +76,21 @@ pub async fn get_channel_messages(
         })
         .collect())
 }
+
+pub async fn update_message(
+    pool: &MySqlPool,
+    message_id: i32,
+    message: String,
+    user_id: i32
+) -> Result<(), ServiceError> {
+    let message_details = db_messages::get_message_details(pool, message_id).await;
+    if message_details.unwrap()[0].1== user_id{
+        let rows = db_messages::update_message_db(pool, message_id, message).await
+        .map_err(|_| ServiceError::DatabaseError)?;
+    
+    if rows == 0 {
+        return Err(ServiceError::MessageNotFound);
+    }
+    }
+    Ok(())
+}

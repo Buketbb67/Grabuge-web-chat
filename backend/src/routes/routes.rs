@@ -86,5 +86,6 @@ fn channel_routes() -> Router<MySqlPool> {
 fn message_routes() -> Router<MySqlPool> {
     Router::new()
     .route("/{id}", delete(message_handler::delete_message))
+    .route("/{id}", put(message_handler::update_message))
     .route_layer(from_fn(auth_middleware))
 }

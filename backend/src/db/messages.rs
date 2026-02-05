@@ -50,7 +50,7 @@ pub async fn get_channel_messages_db(
         FROM messages m
         JOIN users u ON m.ID_expeditor = u.ID_users
         WHERE m.ID_channel = ? 
-        ORDER BY m.send_date ASC 
+        ORDER BY m.send_date DESC 
         LIMIT 50
         "#,
         channel_id
@@ -62,6 +62,38 @@ pub async fn get_channel_messages_db(
         r.id_message, 
         r.id_expeditor, 
         r.username,
+        r.message, 
+        r.send_date
+    )).collect())
+}
+
+pub async fn update_message_db(pool: &MySqlPool, message_id: i32, name: String) -> Result<u64, sqlx::Error> {
+    let res = sqlx::query!("UPDATE messages SET message = ? WHERE id = ?", name, message_id).execute(pool).await?;
+    Ok(res.rows_affected())
+}
+
+pub async fn get_message_details(
+    pool: &MySqlPool,
+    message_id: i32,
+) -> Result<Vec<(i32, i32, String, NaiveDateTime)>, sqlx::Error> {
+    let rows = sqlx::query!(
+        r#"
+        SELECT 
+            m.id as `id_message!`, 
+            m.ID_expeditor as `id_expeditor!`, 
+            m.message as `message!`,
+            m.send_date as `send_date!`
+        FROM messages m
+        WHERE m.id = ? 
+        "#,
+        message_id
+    )
+    .fetch_all(pool)
+    .await?;
+
+    Ok(rows.into_iter().map(|r| (
+        r.id_message, 
+        r.id_expeditor, 
         r.message, 
         r.send_date
     )).collect())

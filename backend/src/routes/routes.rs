@@ -61,7 +61,7 @@ fn auth_routes() -> Router<MySqlPool> {
 fn server_routes() -> Router<MySqlPool> {
     Router::new()
         .route("/", post(server_handler::create_server))
-        .route("/user/{id}", get(server_handler::get_user_servers))
+        .route("/user", get(server_handler::get_user_servers))
         .route("/{server_id}", get(server_handler::get_server_details)) // Attention aux accolades
         .route("/{server_id}", delete(server_handler::delete_server))
         .route("/{server_id}", put(server_handler::update_server))

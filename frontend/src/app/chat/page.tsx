@@ -58,7 +58,7 @@ export default function ChatPage() {
     setInviteData(null);
   };
 
-  // 1. INITIALISATION
+  // 1. INITIALISATION (Correction NaN ID)
   useEffect(() => {
     const storedToken = localStorage.getItem("grabuge_token");
     if (!storedToken) { router.push("/"); return; }
@@ -67,14 +67,29 @@ export default function ChatPage() {
     const initData = async () => {
       try {
         const userProfile = await UserService.getMe();
+        
+        // Extraction sécurisée de l'ID du JWT
         const base64Url = storedToken.split('.')[1];
-        const payload = JSON.parse(window.atob(base64Url.replace(/-/g, '+').replace(/_/g, '/')));
-        setCurrentUser({ ...userProfile, id: Number(payload.sub) });
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const payload = JSON.parse(window.atob(base64));
+        
+        // On force la conversion et on vérifie la validité
+        const parsedId = parseInt(payload.sub);
+        const finalId = isNaN(parsedId) ? 0 : parsedId;
 
-        const userServers = await ServerService.getUserServers(Number(payload.sub));
+        setCurrentUser({ 
+            ...userProfile, 
+            id: finalId 
+        });
+
+        const userServers = await ServerService.getUserServers(finalId);
         setServers(userServers);
-        if (userServers.length > 0 && !currentServerId) setCurrentServerId(userServers[0].id);
+        
+        if (userServers.length > 0 && !currentServerId) {
+            setCurrentServerId(userServers[0].id);
+        }
       } catch (e) {
+        console.error("Initialization error:", e);
         router.push("/");
       }
     };
@@ -96,7 +111,8 @@ export default function ChatPage() {
         
         if (serverChannels.length > 0) setCurrentChannelId(serverChannels[0].id);
         else setCurrentChannelId(null);
-      } catch {
+      } catch (e) {
+        console.error("Error loading server data:", e);
         setChannels([]);
         setUsersList([]);
       }
@@ -111,18 +127,22 @@ export default function ChatPage() {
 
   const handleCreateChannel = async () => {
     if (!inputValue.trim() || !currentServerId || !isAdmin) return;
-    const newChannel = await ChannelService.createChannel(currentServerId, inputValue);
-    setChannels(prev => [...prev, newChannel]);
-    setCurrentChannelId(newChannel.id);
-    closeAllModals();
+    try {
+        const newChannel = await ChannelService.createChannel(currentServerId, inputValue);
+        setChannels(prev => [...prev, newChannel]);
+        setCurrentChannelId(newChannel.id);
+        closeAllModals();
+    } catch (e) { console.error(e); }
   };
 
   const handleCreateServer = async () => {
     if (!inputValue.trim() || !currentUser) return;
-    const newServer = await ServerService.createServer(inputValue);
-    setServers(prev => [...prev, newServer]);
-    setCurrentServerId(newServer.id);
-    closeAllModals();
+    try {
+        const newServer = await ServerService.createServer(inputValue);
+        setServers(prev => [...prev, newServer]);
+        setCurrentServerId(newServer.id);
+        closeAllModals();
+    } catch (e) { console.error(e); }
   };
 
   const handleJoinServer = async () => {
@@ -138,38 +158,35 @@ export default function ChatPage() {
   };
 
   const handleRenameConfirm = async () => {
-    if (!renameTarget || !inputValue.trim()) return;
-    if (!isAdmin) { closeAllModals(); return; }
+    if (!renameTarget || !inputValue.trim() || !isAdmin) return;
 
-    if (renameTarget.type === 'server') {
-        setServers(prev => prev.map(s => s.id === renameTarget.id ? { ...s, name: inputValue } : s));
-        await ServerService.renameServer(renameTarget.id, inputValue);
-    } else {
-        setChannels(prev => prev.map(c => c.id === renameTarget.id ? { ...c, name: inputValue } : c));
-        await ChannelService.renameChannel(renameTarget.id, inputValue);
-    }
-    closeAllModals();
+    try {
+        if (renameTarget.type === 'server') {
+            setServers(prev => prev.map(s => s.id === renameTarget.id ? { ...s, name: inputValue } : s));
+            await ServerService.renameServer(renameTarget.id, inputValue);
+        } else {
+            setChannels(prev => prev.map(c => c.id === renameTarget.id ? { ...c, name: inputValue } : c));
+            await ChannelService.renameChannel(renameTarget.id, inputValue);
+        }
+        closeAllModals();
+    } catch (e) { console.error(e); }
   };
 
-  // -- CONTEXT MENU (MODIFIÉ) --
+  // -- CONTEXT MENU --
 
   const handleContextMenu = async (e: React.MouseEvent, type: 'channel' | 'server' | 'user', id: number) => {
     e.preventDefault();
     let targetRole = role; 
 
-    // Détermination du rôle sur l'élément cliqué
     if (type === 'server' && id !== currentServerId && currentUser) {
         targetRole = await ServerService.getUserRole(id, currentUser.id);
     }
 
-    const isTargetAdmin = targetRole.toLowerCase() === 'owner' || targetRole.toLowerCase() === 'admin';
+    const isActionable = targetRole.toLowerCase() === 'owner' || targetRole.toLowerCase() === 'admin';
 
-    // --- SÉCURITÉ : NE PAS AFFICHER SI LE MENU EST VIDE ---
-    // Si c'est un channel et qu'on n'est pas admin, on n'affiche rien du tout
-    if (type === 'channel' && !isTargetAdmin) return;
-    
-    // Si c'est un utilisateur et qu'on n'est pas admin (pour modérer), on n'affiche rien
-    if (type === 'user' && !isTargetAdmin) return;
+    // Sécurité : pas de menu vide pour les membres sur channels et users
+    if (type === 'channel' && !isActionable) return;
+    if (type === 'user' && !isActionable) return;
 
     setContextMenu({ x: e.pageX, y: e.pageY, type, id, userRole: targetRole });
   };
@@ -180,7 +197,7 @@ export default function ChatPage() {
     if (type === 'channel') {
         if (!isAdmin) return;
         if (action === 'delete') {
-            if(!confirm("DELETE CHANNEL?")) return;
+            if(!confirm("TERMINATE_STREAM?")) return;
             setChannels(prev => prev.filter(c => c.id !== id));
             await ChannelService.deleteChannel(id);
         } else if (action === 'rename') {
@@ -199,13 +216,13 @@ export default function ChatPage() {
             } catch { alert("Invite generation failed."); }
         } else if (action === 'leave') {
             if (isOwner && id === currentServerId) return alert("OWNER_LOCK");
-            if(!confirm("LEAVE SERVER?")) return;
+            if(!confirm("DISCONNECT_FROM_NODE?")) return;
             await ServerService.leaveServer(id);
             setServers(prev => prev.filter(s => s.id !== id));
             if(currentServerId === id) setCurrentServerId(null);
         } else if (action === 'delete') {
             if (!isOwner) return;
-            if(!confirm("DESTROY SERVER?")) return;
+            if(!confirm("DESTROY_NODE_PERMANENTLY?")) return;
             await ServerService.deleteServer(id);
             setServers(prev => prev.filter(s => s.id !== id));
             if(currentServerId === id) setCurrentServerId(null);
@@ -220,7 +237,7 @@ export default function ChatPage() {
     if (type === 'user' && isAdmin) {
         try {
             if (action === 'ban') {
-                if(confirm("BAN_USER?")) await ServerService.updateMemberRole(currentServerId!, id, "Banned");
+                if(confirm("BAN_IDENTITY?")) await ServerService.updateMemberRole(currentServerId!, id, "Banned");
             } else if (action === 'promote') {
                 await ServerService.updateMemberRole(currentServerId!, id, "Admin");
             }
@@ -259,7 +276,7 @@ export default function ChatPage() {
                 />
              ) : (
                 <div className="flex-1 flex items-center justify-center text-gray-600 font-mono text-xs uppercase tracking-tighter">
-                  [ No_Signal ]
+                  [ No_Signal / Select_Node ]
                 </div>
              )}
           </section>

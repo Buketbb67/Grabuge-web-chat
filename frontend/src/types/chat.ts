@@ -1,9 +1,26 @@
+// src/types/chat.ts
+
 export interface User {
   id: number;
   username: string;
   isOnline: boolean;
+  role?: string;
   isAdmin?: boolean;
-  role?: string; // 'Owner', 'Admin', 'Member'
+}
+
+export interface Server {
+  id: number;
+  name: string;
+  role?: string;
+  unreadCount?: number;
+  isPrivate?: boolean;
+}
+
+export interface Channel {
+  id: number;
+  name: string;
+  type: "public" | "private";
+  unreadCount?: number;
 }
 
 export interface Message {
@@ -15,17 +32,8 @@ export interface Message {
   isSystem?: boolean;
 }
 
-export interface Channel {
-  id: number;
-  name: string;
-  type: "public" | "private";
-  unreadCount: 0;
-}
-
-export interface Server {
-  id: number;
-  name: string;
-  role?: string;
-  unreadCount: 0;
-  isPrivate?: boolean;
+// NOUVEAU TYPE POUR L'INVITATION
+export interface Invite {
+  code: string;
+  expires_at: string;
 }

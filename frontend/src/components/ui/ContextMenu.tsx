@@ -5,7 +5,6 @@ export interface ContextMenuPosition {
   y: number;
   type: 'channel' | 'server' | 'user';
   id: number;
-  // NOUVEAU : On passe le rôle de l'utilisateur sur cet élément
   userRole?: string; 
 }
 
@@ -35,65 +34,66 @@ export default function ContextMenu({ position, onClose, onAction }: ContextMenu
     onClose();
   };
 
-  // Logique des permissions pour le serveur
-  const role = position.userRole || 'member';
+  const role = (position.userRole || 'member').toLowerCase();
   const isOwner = role === 'owner';
-  const isAdmin = role === 'admin';
-  // Admin ou Owner
-  const canCopy = isOwner || isAdmin; 
-  // Seul Owner (selon ta demande) ou Admin+Owner ? 
-  // Ta demande : "owner peut rename/quitter/delete", "admin peut quitter/copier"
-  const canDelete = isOwner;
-  const canRename = isOwner; 
+  const isAdmin = role === 'admin' || isOwner;
 
   return (
     <div 
       ref={menuRef}
-      className="fixed bg-grabuge-black border border-grabuge-white shadow-hard z-50 flex flex-col min-w-[160px]"
+      className="fixed bg-black border-2 border-grabuge-white shadow-[4px_4px_0px_0px_rgba(255,255,255,1)] z-50 flex flex-col min-w-[180px] font-mono py-1"
       style={{ top: position.y, left: position.x }}
     >
-      {/* MENU USER */}
-      {position.type === 'user' && (
-        <>
-           <button onClick={() => handleActionClick('promote')} className="text-left px-4 py-2 font-mono text-xs hover:bg-grabuge-acid hover:text-black transition-colors">PROMOTE_ADMIN</button>
-           <button onClick={() => handleActionClick('demote')} className="text-left px-4 py-2 font-mono text-xs hover:bg-grabuge-acid hover:text-black transition-colors">DEMOTE_MEMBER</button>
-           <div className="h-[1px] bg-gray-700 my-1"></div>
-           <button onClick={() => handleActionClick('ban')} className="text-left px-4 py-2 font-mono text-xs text-grabuge-danger hover:bg-grabuge-danger hover:text-white transition-colors">BAN_USER</button>
-        </>
-      )}
-
-      {/* MENU SERVER */}
+      {/* SECTION SERVEUR (Visible par tous car contient LEAVE) */}
       {position.type === 'server' && (
         <>
-            {/* INVITATION : Admin ou Owner */}
-            {canCopy && (
-                <button onClick={() => handleActionClick('invite')} className="text-left px-4 py-2 font-mono text-xs text-grabuge-acid hover:bg-grabuge-acid hover:text-black transition-colors font-bold">
-                COPY_ACCESS_ID
+            {isAdmin && (
+                <button onClick={() => handleActionClick('invite')} className="text-left px-4 py-2 text-xs text-grabuge-acid hover:bg-grabuge-acid hover:text-black font-bold uppercase tracking-tighter">
+                    {'>'} copy_access_id
+                </button>
+            )}
+            {isAdmin && (
+                <button onClick={() => handleActionClick('rename')} className="text-left px-4 py-2 text-xs text-white hover:bg-white hover:text-black font-bold uppercase tracking-tighter">
+                    {'>'} rename_node
                 </button>
             )}
             
-            {(canCopy) && <div className="h-[1px] bg-gray-700 my-1"></div>}
+            <div className="h-[2px] bg-white/20 my-1"></div>
             
-            {/* RENAME : Owner seulement */}
-            {canRename && (
-                <button onClick={() => handleActionClick('rename')} className="text-left px-4 py-2 font-mono text-xs hover:bg-grabuge-acid hover:text-black transition-colors">RENAME</button>
+            {!isOwner && (
+                <button onClick={() => handleActionClick('leave')} className="text-left px-4 py-2 text-xs text-orange-500 hover:bg-orange-500 hover:text-white font-bold uppercase tracking-tighter">
+                    {'>'} disconnect_from_node
+                </button>
             )}
-
-            {/* LEAVE : Tout le monde */}
-            <button onClick={() => handleActionClick('leave')} className="text-left px-4 py-2 font-mono text-xs text-orange-500 hover:bg-orange-500 hover:text-white transition-colors">LEAVE</button>
-            
-            {/* DELETE : Owner seulement */}
-            {canDelete && (
-                <button onClick={() => handleActionClick('delete')} className="text-left px-4 py-2 font-mono text-xs text-grabuge-danger hover:bg-grabuge-danger hover:text-white transition-colors uppercase">DESTROY_SERVER</button>
+            {isOwner && (
+                <button onClick={() => handleActionClick('delete')} className="text-left px-4 py-2 text-xs text-grabuge-danger hover:bg-grabuge-danger hover:text-white font-bold uppercase tracking-tighter">
+                    {'>'} destroy_node_permanently
+                </button>
             )}
         </>
       )}
 
-      {/* MENU CHANNEL */}
+      {/* SECTION CHANNEL (Affiché seulement si Admin/Owner suite au filtrage page.tsx) */}
       {position.type === 'channel' && (
         <>
-            <button onClick={() => handleActionClick('rename')} className="text-left px-4 py-2 font-mono text-xs hover:bg-grabuge-acid hover:text-black transition-colors">RENAME</button>
-            <button onClick={() => handleActionClick('delete')} className="text-left px-4 py-2 font-mono text-xs text-grabuge-danger hover:bg-grabuge-danger hover:text-white transition-colors">DELETE</button>
+            <button onClick={() => handleActionClick('rename')} className="text-left px-4 py-2 text-xs text-white hover:bg-white hover:text-black font-bold uppercase tracking-tighter">
+                {'>'} rename_stream
+            </button>
+            <button onClick={() => handleActionClick('delete')} className="text-left px-4 py-2 text-xs text-grabuge-danger hover:bg-grabuge-danger hover:text-white font-bold uppercase tracking-tighter">
+                {'>'} terminate_stream
+            </button>
+        </>
+      )}
+
+      {/* SECTION USER (Modération - Affiché seulement si Admin/Owner suite au filtrage page.tsx) */}
+      {position.type === 'user' && (
+        <>
+            <button onClick={() => handleActionClick('promote')} className="text-left px-4 py-2 text-xs text-grabuge-acid hover:bg-grabuge-acid hover:text-black font-bold uppercase tracking-tighter">
+                {'>'} escalate_privileges
+            </button>
+            <button onClick={() => handleActionClick('ban')} className="text-left px-4 py-2 text-xs text-grabuge-danger hover:bg-grabuge-danger hover:text-white font-bold uppercase tracking-tighter">
+                {'>'} ban_identity
+            </button>
         </>
       )}
     </div>

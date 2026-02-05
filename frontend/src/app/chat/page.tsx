@@ -8,17 +8,17 @@ import { ServerService } from "../../services/server.service";
 import { ChannelService } from "../../services/channel.service";
 import { UserService } from "../../services/user.service";
 import { useChatSocket } from "../../hooks/useChatSocket";
-import { User, Channel, Server } from "../../types/chat";
+import { useServerRole } from "../../hooks/useServerRole"; 
+import { User, Channel, Server, Invite } from "../../types/chat";
 
 // UI Components
 import SidebarNavigation from "../../components/chat/SidebarNavigation";
 import UserList from "../../components/chat/UserList";
 import ChatWindow from "../../components/chat/ChatWindow";
 import ContextMenu, { ContextMenuPosition } from "../../components/ui/ContextMenu";
-
-// Nouveaux composants extraits
 import ChatHeader from "../../components/chat/ChatHeader";
 import ChatModals from "../../components/chat/ChatModals";
+import InviteCodeModal from "../../components/chat/InviteCodeModal";
 
 export default function ChatPage() {
   const router = useRouter();
@@ -45,9 +45,17 @@ export default function ChatPage() {
   const [inputValue, setInputValue] = useState("");
   const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(null);
 
+  const [showInviteCodeModal, setShowInviteCodeModal] = useState(false);
+  const [inviteData, setInviteData] = useState<Invite | null>(null);
+
+  // --- HOOK DE RÔLE ---
+  const { role, isOwner, isAdmin } = useServerRole(currentServerId, currentUser, usersList);
+
   const closeAllModals = () => {
     setModals({ createChannel: false, createServer: false, joinServer: false, rename: false });
     setInputValue("");
+    setShowInviteCodeModal(false);
+    setInviteData(null);
   };
 
   // 1. INITIALISATION
@@ -58,24 +66,15 @@ export default function ChatPage() {
 
     const initData = async () => {
       try {
+        const userProfile = await UserService.getMe();
         const base64Url = storedToken.split('.')[1];
-        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-        const payload = JSON.parse(decodeURIComponent(window.atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join('')));
-        const userId = parseInt(payload.sub);
+        const payload = JSON.parse(window.atob(base64Url.replace(/-/g, '+').replace(/_/g, '/')));
+        setCurrentUser({ ...userProfile, id: Number(payload.sub) });
 
-        try {
-            const userProfile = await UserService.getMe();
-            // On s'assure que l'ID est bien un nombre
-            setCurrentUser({ ...userProfile, id: Number(userId) });
-        } catch {
-            setCurrentUser({ id: Number(userId), username: `User_${userId}`, isOnline: true });
-        }
-
-        const userServers = await ServerService.getUserServers(userId);
+        const userServers = await ServerService.getUserServers(Number(payload.sub));
         setServers(userServers);
-        if (userServers.length > 0) setCurrentServerId(userServers[0].id);
+        if (userServers.length > 0 && !currentServerId) setCurrentServerId(userServers[0].id);
       } catch (e) {
-        console.error(e);
         router.push("/");
       }
     };
@@ -87,13 +86,16 @@ export default function ChatPage() {
     if (!currentServerId) return;
     const loadServerData = async () => {
       try {
-        const serverChannels = await ChannelService.getServerChannels(currentServerId);
+        const [serverChannels, members] = await Promise.all([
+          ChannelService.getServerChannels(currentServerId),
+          ServerService.getServerMembers(currentServerId)
+        ]);
+        
         setChannels(serverChannels);
+        setUsersList(members);
+        
         if (serverChannels.length > 0) setCurrentChannelId(serverChannels[0].id);
         else setCurrentChannelId(null);
-
-        const members = await ServerService.getServerMembers(currentServerId);
-        setUsersList(members);
       } catch {
         setChannels([]);
         setUsersList([]);
@@ -104,10 +106,24 @@ export default function ChatPage() {
 
   const { messages, isConnected, sendMessage, isTyping, sendTyping, deleteMessage } = useChatSocket(token, currentChannelId || 0);
   const currentChannel = channels.find(c => c.id === currentChannelId);
-  const currentServer = servers.find(s => s.id === currentServerId);
-  const myActiveRole = (currentServer?.role || 'member').toLowerCase();
 
   // -- HANDLERS --
+
+  const handleCreateChannel = async () => {
+    if (!inputValue.trim() || !currentServerId || !isAdmin) return;
+    const newChannel = await ChannelService.createChannel(currentServerId, inputValue);
+    setChannels(prev => [...prev, newChannel]);
+    setCurrentChannelId(newChannel.id);
+    closeAllModals();
+  };
+
+  const handleCreateServer = async () => {
+    if (!inputValue.trim() || !currentUser) return;
+    const newServer = await ServerService.createServer(inputValue);
+    setServers(prev => [...prev, newServer]);
+    setCurrentServerId(newServer.id);
+    closeAllModals();
+  };
 
   const handleJoinServer = async () => {
     if (!inputValue.trim()) return;
@@ -118,29 +134,13 @@ export default function ChatPage() {
             setServers(userServers);
         }
         closeAllModals();
-    } catch (e) {
-        alert("Failed to join. Invalid code?");
-    }
-  };
-
-  const handleCreateServer = async () => {
-    if (!inputValue.trim() || !currentUser) return;
-    const newServer = await ServerService.createServer(inputValue);
-    setServers([...servers, newServer]);
-    setCurrentServerId(newServer.id);
-    closeAllModals();
-  };
-
-  const handleCreateChannel = async () => {
-    if (!inputValue.trim() || !currentServerId) return;
-    const newChannel = await ChannelService.createChannel(currentServerId, inputValue);
-    setChannels([...channels, newChannel]);
-    setCurrentChannelId(newChannel.id);
-    closeAllModals();
+    } catch (e) { alert("Failed to join. Invalid code?"); }
   };
 
   const handleRenameConfirm = async () => {
     if (!renameTarget || !inputValue.trim()) return;
+    if (!isAdmin) { closeAllModals(); return; }
+
     if (renameTarget.type === 'server') {
         setServers(prev => prev.map(s => s.id === renameTarget.id ? { ...s, name: inputValue } : s));
         await ServerService.renameServer(renameTarget.id, inputValue);
@@ -149,110 +149,84 @@ export default function ChatPage() {
         await ChannelService.renameChannel(renameTarget.id, inputValue);
     }
     closeAllModals();
-    setRenameTarget(null);
   };
 
-  // -- CONTEXT MENU --
+  // -- CONTEXT MENU (MODIFIÉ) --
 
   const handleContextMenu = async (e: React.MouseEvent, type: 'channel' | 'server' | 'user', id: number) => {
     e.preventDefault();
-    
-    let detectedRole = 'member';
+    let targetRole = role; 
 
-    // LOGIQUE DE DETECTION ROBUSTE
-    if (type === 'server' && currentUser) {
-        try {
-            const members = await ServerService.getServerMembers(id);
-            
-            // FIX: Comparaison convertie en String pour éviter les soucis (1 vs "1")
-            const me = members.find(u => String(u.id) === String(currentUser.id));
-            
-            if (me && me.role) {
-                detectedRole = me.role.toLowerCase();
-                // DEBUG: Regarde ta console pour confirmer que le rôle est bien trouvé
-                console.log(`[Role Check] Server: ${id}, User: ${currentUser.id}, Found Role: ${detectedRole}`);
-            } else {
-                console.warn(`[Role Check] User ${currentUser.id} not found in members list of server ${id}.`, members);
-            }
-        } catch (err) {
-            console.error("Impossible de récupérer le rôle", err);
-        }
-    } else {
-        detectedRole = myActiveRole;
+    // Détermination du rôle sur l'élément cliqué
+    if (type === 'server' && id !== currentServerId && currentUser) {
+        targetRole = await ServerService.getUserRole(id, currentUser.id);
     }
 
-    setContextMenu({ x: e.pageX, y: e.pageY, type, id, userRole: detectedRole });
+    const isTargetAdmin = targetRole.toLowerCase() === 'owner' || targetRole.toLowerCase() === 'admin';
+
+    // --- SÉCURITÉ : NE PAS AFFICHER SI LE MENU EST VIDE ---
+    // Si c'est un channel et qu'on n'est pas admin, on n'affiche rien du tout
+    if (type === 'channel' && !isTargetAdmin) return;
+    
+    // Si c'est un utilisateur et qu'on n'est pas admin (pour modérer), on n'affiche rien
+    if (type === 'user' && !isTargetAdmin) return;
+
+    setContextMenu({ x: e.pageX, y: e.pageY, type, id, userRole: targetRole });
   };
 
   const handleContextMenuAction = async (action: string, id: number, type: 'channel' | 'server' | 'user') => {
     setContextMenu(null);
 
-    // USER
-    if (type === 'user') {
-        if (myActiveRole === 'member') return; 
-        const targetUser = usersList.find(u => u.id === id);
-        if (!targetUser) return;
-        if (targetUser.role?.toLowerCase() === 'owner') { alert("ACCESS_DENIED: Cannot target Owner."); return; }
-        if (myActiveRole === 'admin' && targetUser.role?.toLowerCase() === 'admin') { alert("ACCESS_DENIED"); return; }
-
-        try {
-            if (action === 'ban') { if(confirm(`BAN ${targetUser.username}?`)) await ServerService.updateMemberRole(currentServerId!, id, "Banned"); } 
-            else if (action === 'promote') await ServerService.updateMemberRole(currentServerId!, id, "Admin");
-            else if (action === 'demote') await ServerService.updateMemberRole(currentServerId!, id, "Member");
-            const members = await ServerService.getServerMembers(currentServerId!);
-            setUsersList(members);
-        } catch(e) { console.error(e); }
+    if (type === 'channel') {
+        if (!isAdmin) return;
+        if (action === 'delete') {
+            if(!confirm("DELETE CHANNEL?")) return;
+            setChannels(prev => prev.filter(c => c.id !== id));
+            await ChannelService.deleteChannel(id);
+        } else if (action === 'rename') {
+            setRenameTarget({ id, type: 'channel' });
+            setModals(p => ({...p, rename: true}));
+        }
         return;
     }
 
-    // SERVER
     if (type === 'server') {
         if (action === 'invite') {
             try {
-                const code = await ServerService.createInvite(id);
-                await navigator.clipboard.writeText(code);
-                alert(`INVITE CODE [ ${code} ] COPIED!`);
-            } catch { alert("Error generating invite."); }
-            return;
-        }
-
-        if (action === 'leave') {
+                const invite = await ServerService.createInvite(id);
+                setInviteData(invite);
+                setShowInviteCodeModal(true);
+            } catch { alert("Invite generation failed."); }
+        } else if (action === 'leave') {
+            if (isOwner && id === currentServerId) return alert("OWNER_LOCK");
             if(!confirm("LEAVE SERVER?")) return;
+            await ServerService.leaveServer(id);
             setServers(prev => prev.filter(s => s.id !== id));
             if(currentServerId === id) setCurrentServerId(null);
-            await ServerService.leaveServer(id);
-        } 
-        
-        else if (action === 'delete') {
-            if(!confirm(`DESTROY SERVER PERMANENTLY?`)) return;
-            try {
-                await ServerService.deleteServer(id);
-                setServers(prev => prev.filter(s => s.id !== id));
-                if(currentServerId === id) setCurrentServerId(null);
-            } catch (e) {
-                alert("DELETE FAILED: Server returned error.");
-            }
-        } 
-        
-        else if (action === 'rename') {
+        } else if (action === 'delete') {
+            if (!isOwner) return;
+            if(!confirm("DESTROY SERVER?")) return;
+            await ServerService.deleteServer(id);
+            setServers(prev => prev.filter(s => s.id !== id));
+            if(currentServerId === id) setCurrentServerId(null);
+        } else if (action === 'rename') {
+            if (!isAdmin) return;
             setRenameTarget({ id, type: 'server' });
-            setInputValue(""); 
-            setModals(prev => ({...prev, rename: true}));
+            setModals(p => ({...p, rename: true}));
         }
         return;
     }
 
-    // CHANNEL
-    if (type === 'channel') {
-        if (myActiveRole === 'member') return;
-        if (action === 'delete') {
-             setChannels(prev => prev.filter(c => c.id !== id));
-             await ChannelService.deleteChannel(id);
-        } else if (action === 'rename') {
-             setRenameTarget({ id, type: 'channel' });
-             setInputValue("");
-             setModals(prev => ({...prev, rename: true}));
-        }
+    if (type === 'user' && isAdmin) {
+        try {
+            if (action === 'ban') {
+                if(confirm("BAN_USER?")) await ServerService.updateMemberRole(currentServerId!, id, "Banned");
+            } else if (action === 'promote') {
+                await ServerService.updateMemberRole(currentServerId!, id, "Admin");
+            }
+            const updatedMembers = await ServerService.getServerMembers(currentServerId!);
+            setUsersList(updatedMembers);
+        } catch(e) { console.error(e); }
     }
   };
 
@@ -263,15 +237,15 @@ export default function ChatPage() {
        <ChatHeader isConnected={isConnected} currentUser={currentUser} onLogout={() => { localStorage.removeItem("grabuge_token"); router.push("/"); }} />
 
        <div className="flex-1 flex overflow-hidden">
-          <aside className="w-64 shrink-0 hidden md:block relative z-10">
+          <aside className="w-64 shrink-0 hidden md:block border-r border-white/5">
             <SidebarNavigation 
               servers={servers} channels={channels} currentUser={currentUser}
               currentServerId={currentServerId || 0} currentChannelId={currentChannelId || 0}
-              myRole={myActiveRole}
+              myRole={role} 
               onSelectServer={setCurrentServerId} onSelectChannel={setCurrentChannelId}
-              onCreateChannel={() => { setInputValue(""); setModals(p => ({...p, createChannel: true})); }}
-              onCreateServer={() => { setInputValue(""); setModals(p => ({...p, createServer: true})); }}
-              onJoinServer={() => { setInputValue(""); setModals(p => ({...p, joinServer: true})); }}
+              onCreateChannel={() => setModals(p => ({...p, createChannel: true}))}
+              onCreateServer={() => setModals(p => ({...p, createServer: true}))}
+              onJoinServer={() => setModals(p => ({...p, joinServer: true}))}
               onContextMenu={handleContextMenu}
             />
           </aside>
@@ -284,11 +258,13 @@ export default function ChatPage() {
                   currentUser={currentUser} onDeleteMessage={deleteMessage}
                 />
              ) : (
-                <div className="flex-1 flex items-center justify-center text-gray-500 font-mono">NO_SIGNAL</div>
+                <div className="flex-1 flex items-center justify-center text-gray-600 font-mono text-xs uppercase tracking-tighter">
+                  [ No_Signal ]
+                </div>
              )}
           </section>
 
-          <aside className="w-64 shrink-0 hidden lg:block border-l-3 border-grabuge-white bg-grabuge-black">
+          <aside className="w-64 shrink-0 hidden lg:block border-l border-white/5">
             <UserList users={usersList} onContextMenu={handleContextMenu} />
           </aside>
        </div>
@@ -303,6 +279,7 @@ export default function ChatPage() {
        />
 
        {contextMenu && <ContextMenu position={contextMenu} onClose={() => setContextMenu(null)} onAction={handleContextMenuAction} />}
+       {showInviteCodeModal && inviteData && <InviteCodeModal invite={inviteData} onClose={closeAllModals} />}
     </main>
   );
 }

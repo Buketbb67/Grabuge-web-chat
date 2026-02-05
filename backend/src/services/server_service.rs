@@ -1,5 +1,6 @@
 use sqlx::MySqlPool;
 use crate::db::servers as db_servers;
+use crate::db::invites as db_invites;
 use crate::errors::ServiceError;
 
 pub async fn create_server(pool: &MySqlPool, user_id: i32, name: String) -> Result<i32, ServiceError> {
@@ -7,10 +8,18 @@ pub async fn create_server(pool: &MySqlPool, user_id: i32, name: String) -> Resu
     db_servers::create_server_db(pool, user_id, name).await.map_err(|_| ServiceError::DatabaseError)
 }
 
-pub async fn join_server(pool: &MySqlPool, user_id: i32, server_id: i32) -> Result<(), ServiceError> {
-    if !db_servers::server_exists(pool, server_id).await.map_err(|_| ServiceError::DatabaseError)? { return Err(ServiceError::ServerNotFound); }
-    if db_servers::user_is_in_server(pool, user_id, server_id).await.map_err(|_| ServiceError::DatabaseError)? { return Err(ServiceError::AlreadyMember); }
+pub async fn join_server(pool: &MySqlPool, user_id: i32, code: String) -> Result<(), ServiceError> {
+    let server_id = db_invites::get_server_id_from_invite(pool, &code)
+        .await
+        .map_err(|_| ServiceError::DatabaseError)?
+        .ok_or(ServiceError::InvalidInviteCode)?;
+
+    if db_servers::user_is_in_server(pool, user_id, server_id).await.map_err(|_| ServiceError::DatabaseError)? { 
+        return Err(ServiceError::AlreadyMember); 
+    }
+
     db_servers::join_server_db(pool, server_id, user_id).await.map_err(|_| ServiceError::DatabaseError)?;
+    
     Ok(())
 }
 

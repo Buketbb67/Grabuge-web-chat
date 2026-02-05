@@ -8,7 +8,10 @@ const SOCKET_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 export function useChatSocket(token: string | null, currentChannelId: number) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isConnected, setIsConnected] = useState(false);
+  const [isTyping, setIsTyping] = useState(false);
+  
   const socketRef = useRef<Socket | null>(null);
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -23,9 +26,7 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
 
     socket.on("connect", () => {
       setIsConnected(true);
-      if (currentChannelId) {
-        socket.emit("join_channel", { channel_id: currentChannelId });
-      }
+      if (currentChannelId) socket.emit("join_channel", { channel_id: currentChannelId });
     });
 
     socket.on("connect_error", (err) => {
@@ -36,6 +37,7 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
     socket.on("disconnect", () => setIsConnected(false));
     
     socket.on("new_message", (payload: any) => {
+      setIsTyping(false); 
       const newMessage: Message = {
         id: payload.id,
         content: payload.content,
@@ -47,31 +49,33 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
       setMessages((prev) => [...prev, newMessage]);
     });
 
+    socket.on("user_typing", (incomingChannelId: number) => {
+      if (Number(incomingChannelId) === Number(currentChannelId)) {
+        setIsTyping(true);
+        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+        typingTimeoutRef.current = setTimeout(() => setIsTyping(false), 3000);
+      }
+    });
+
     return () => {
       socket.disconnect();
     };
-  }, [token]);
+  }, [token, currentChannelId]);
 
   useEffect(() => {
     if (!currentChannelId || !token) return;
-
-    const loadHistoryAndJoin = async () => {
-      setMessages([]); 
-
+    const load = async () => {
+      setMessages([]);
+      setIsTyping(false);
       try {
         const history = await MessageService.getChannelMessages(currentChannelId);
         setMessages(history);
-      } catch (error) {
-        console.error("Failed to load history", error);
-      }
-
+      } catch (e) { console.error(e); }
       if (socketRef.current?.connected) {
         socketRef.current.emit("join_channel", { channel_id: currentChannelId });
       }
     };
-
-    loadHistoryAndJoin();
-    
+    load();
   }, [currentChannelId, token]);
 
   const sendMessage = useCallback((content: string) => {
@@ -83,10 +87,28 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
     }
   }, [currentChannelId]);
 
+  const sendTyping = useCallback(() => {
+    if (socketRef.current?.connected) {
+      socketRef.current.emit("typing_start", { channel_id: currentChannelId });
+    }
+  }, [currentChannelId]);
+
+  const deleteMessage = async (messageId: string) => {
+    setMessages((prev) => prev.filter(m => m.id !== messageId));
+    try {
+      await MessageService.deleteMessage(messageId);
+    } catch (e) {
+      console.error("Erreur suppression message:", e);
+    }
+  };
+
   return {
     socket: socketRef.current,
     isConnected,
     messages,
     sendMessage,
+    isTyping,
+    sendTyping,
+    deleteMessage,
   };
 }

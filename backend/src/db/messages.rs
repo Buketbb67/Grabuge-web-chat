@@ -50,7 +50,7 @@ pub async fn get_channel_messages_db(
         FROM messages m
         JOIN users u ON m.ID_expeditor = u.ID_users
         WHERE m.ID_channel = ? 
-        ORDER BY m.send_date DESC 
+        ORDER BY m.send_date ASC 
         LIMIT 50
         "#,
         channel_id

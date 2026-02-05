@@ -6,7 +6,7 @@ mod channel_tests {
     use grabuge::db;
     ///We test here all the function of the file db/server.rs
     
-    ///Test the creation of a channel inside a server and the function that deletes it
+    ///Test the creation of a server and the function that deletes it
     #[tokio::test]
     async fn test_create_delete_server() {
         //First, initialize connection to Database

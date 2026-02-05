@@ -3,24 +3,27 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
+// Services & Hooks
 import { ServerService } from "../../services/server.service";
 import { ChannelService } from "../../services/channel.service";
 import { UserService } from "../../services/user.service";
-
 import { useChatSocket } from "../../hooks/useChatSocket";
 import { User, Channel, Server } from "../../types/chat";
 
+// UI Components
 import SidebarNavigation from "../../components/chat/SidebarNavigation";
 import UserList from "../../components/chat/UserList";
 import ChatWindow from "../../components/chat/ChatWindow";
-import Modal from "../../components/ui/Modal";
 import ContextMenu, { ContextMenuPosition } from "../../components/ui/ContextMenu";
-import Input from "../../components/ui/Input";
+
+// Nouveaux composants extraits
+import ChatHeader from "../../components/chat/ChatHeader";
+import ChatModals from "../../components/chat/ChatModals";
 
 export default function ChatPage() {
   const router = useRouter();
   
-  // -- STATES --
+  // -- DATA STATES --
   const [token, setToken] = useState<string | null>(null);
   const [servers, setServers] = useState<Server[]>([]);
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -30,15 +33,24 @@ export default function ChatPage() {
   const [currentChannelId, setCurrentChannelId] = useState<number | null>(null);
   const [currentUser, setCurrentUser] = useState<User | undefined>(undefined);
 
-  const [isCreateChannelOpen, setIsCreateChannelOpen] = useState(false);
-  const [isCreateServerOpen, setIsCreateServerOpen] = useState(false);
-  const [isJoinServerOpen, setIsJoinServerOpen] = useState(false);
-  const [isRenameOpen, setIsRenameOpen] = useState(false);
+  // -- UI STATES --
+  const [modals, setModals] = useState({
+    createChannel: false,
+    createServer: false,
+    joinServer: false,
+    rename: false
+  });
   
   const [renameTarget, setRenameTarget] = useState<{id: number, type: 'channel'|'server'} | null>(null);
   const [inputValue, setInputValue] = useState("");
   const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(null);
 
+  const closeAllModals = () => {
+    setModals({ createChannel: false, createServer: false, joinServer: false, rename: false });
+    setInputValue("");
+  };
+
+  // 1. INITIALISATION
   useEffect(() => {
     const storedToken = localStorage.getItem("grabuge_token");
     if (!storedToken) { router.push("/"); return; }
@@ -53,9 +65,10 @@ export default function ChatPage() {
 
         try {
             const userProfile = await UserService.getMe();
-            setCurrentUser({ ...userProfile, id: userId });
+            // On s'assure que l'ID est bien un nombre
+            setCurrentUser({ ...userProfile, id: Number(userId) });
         } catch {
-            setCurrentUser({ id: userId, username: `User_${userId}`, isOnline: true });
+            setCurrentUser({ id: Number(userId), username: `User_${userId}`, isOnline: true });
         }
 
         const userServers = await ServerService.getUserServers(userId);
@@ -69,6 +82,7 @@ export default function ChatPage() {
     initData();
   }, [router]);
 
+  // 2. LOAD SERVER CONTENT
   useEffect(() => {
     if (!currentServerId) return;
     const loadServerData = async () => {
@@ -90,27 +104,23 @@ export default function ChatPage() {
 
   const { messages, isConnected, sendMessage, isTyping, sendTyping, deleteMessage } = useChatSocket(token, currentChannelId || 0);
   const currentChannel = channels.find(c => c.id === currentChannelId);
-
-  // --- LOGIQUE RÔLES ---
-  // On récupère le rôle dans le serveur actif depuis la liste des serveurs
   const currentServer = servers.find(s => s.id === currentServerId);
-  const myRole = (currentServer?.role || 'member').toLowerCase(); // 'owner', 'admin', 'member'
+  const myActiveRole = (currentServer?.role || 'member').toLowerCase();
 
-  // -- HANDLERS CRUD --
+  // -- HANDLERS --
+
   const handleJoinServer = async () => {
     if (!inputValue.trim()) return;
-    const serverIdToJoin = parseInt(inputValue);
-    if (isNaN(serverIdToJoin)) { alert("ID must be a number"); return; }
     try {
-        await ServerService.joinServer(serverIdToJoin);
+        await ServerService.joinServerByInvite(inputValue.trim());
         if (currentUser) {
             const userServers = await ServerService.getUserServers(currentUser.id);
             setServers(userServers);
-            setCurrentServerId(serverIdToJoin);
         }
-        setIsJoinServerOpen(false);
-        setInputValue("");
-    } catch (e) { alert("Failed to join."); }
+        closeAllModals();
+    } catch (e) {
+        alert("Failed to join. Invalid code?");
+    }
   };
 
   const handleCreateServer = async () => {
@@ -118,8 +128,7 @@ export default function ChatPage() {
     const newServer = await ServerService.createServer(inputValue);
     setServers([...servers, newServer]);
     setCurrentServerId(newServer.id);
-    setIsCreateServerOpen(false);
-    setInputValue("");
+    closeAllModals();
   };
 
   const handleCreateChannel = async () => {
@@ -127,86 +136,7 @@ export default function ChatPage() {
     const newChannel = await ChannelService.createChannel(currentServerId, inputValue);
     setChannels([...channels, newChannel]);
     setCurrentChannelId(newChannel.id);
-    setIsCreateChannelOpen(false);
-    setInputValue("");
-  };
-
-  const handleContextMenu = (e: React.MouseEvent, type: 'channel' | 'server' | 'user', id: number) => {
-    e.preventDefault();
-    setContextMenu({ x: e.pageX, y: e.pageY, type, id });
-  };
-
-  const handleContextMenuAction = async (action: string, id: number, type: 'channel' | 'server' | 'user') => {
-    setContextMenu(null);
-
-    if (type === 'user') {
-        if (myRole === 'member') return;
-
-        const targetUser = usersList.find(u => u.id === id);
-        if (!targetUser) return;
-        
-        if (targetUser.role?.toLowerCase() === 'owner') {
-             alert("ACCESS_DENIED: Cannot target Owner.");
-             return;
-        }
-
-        // Sécurité : Un Admin ne peut pas toucher un autre Admin
-        if (myRole === 'admin' && targetUser.role?.toLowerCase() === 'admin') {
-             alert("ACCESS_DENIED: Cannot target fellow Admin.");
-             return;
-        }
-
-        try {
-            if (action === 'ban') {
-                if(confirm(`BAN USER ${targetUser.username}?`)) await ServerService.updateMemberRole(currentServerId!, id, "Banned");
-            } else if (action === 'promote') {
-                await ServerService.updateMemberRole(currentServerId!, id, "Admin");
-            } else if (action === 'demote') {
-                await ServerService.updateMemberRole(currentServerId!, id, "Member");
-            }
-            const members = await ServerService.getServerMembers(currentServerId!);
-            setUsersList(members);
-        } catch(e) { console.error(e); }
-        return;
-    }
-
-    // 2. ACTIONS SERVEUR
-    if (type === 'server') {
-        if (action === 'leave') {
-            if(!confirm("LEAVE THIS SERVER?")) return;
-            setServers(prev => prev.filter(s => s.id !== id));
-            if(currentServerId === id) setCurrentServerId(null);
-            await ServerService.leaveServer(id);
-        } else if (action === 'delete') {
-            // Sécurité : Seul Owner peut supprimer
-            if (myRole !== 'owner') { alert("ACCESS_DENIED: Owner Only."); return; }
-            if(!confirm("DESTROY SERVER?")) return;
-            setServers(prev => prev.filter(s => s.id !== id));
-            await ServerService.deleteServer(id);
-            if(currentServerId === id) setCurrentServerId(null);
-        } else if (action === 'rename') {
-             // Admin ou Owner
-            if (myRole === 'member') { alert("ACCESS_DENIED"); return; }
-            setRenameTarget({ id, type: 'server' });
-            setInputValue(""); 
-            setIsRenameOpen(true);
-        }
-        return;
-    }
-
-    // 3. ACTIONS CHANNEL
-    if (type === 'channel') {
-        if (myRole === 'member') { alert("ACCESS_DENIED"); return; }
-        
-        if (action === 'delete') {
-             setChannels(prev => prev.filter(c => c.id !== id));
-             await ChannelService.deleteChannel(id);
-        } else if (action === 'rename') {
-             setRenameTarget({ id, type: 'channel' });
-             setInputValue("");
-             setIsRenameOpen(true);
-        }
-    }
+    closeAllModals();
   };
 
   const handleRenameConfirm = async () => {
@@ -218,66 +148,130 @@ export default function ChatPage() {
         setChannels(prev => prev.map(c => c.id === renameTarget.id ? { ...c, name: inputValue } : c));
         await ChannelService.renameChannel(renameTarget.id, inputValue);
     }
-    setIsRenameOpen(false);
-    setInputValue("");
+    closeAllModals();
     setRenameTarget(null);
+  };
+
+  // -- CONTEXT MENU --
+
+  const handleContextMenu = async (e: React.MouseEvent, type: 'channel' | 'server' | 'user', id: number) => {
+    e.preventDefault();
+    
+    let detectedRole = 'member';
+
+    // LOGIQUE DE DETECTION ROBUSTE
+    if (type === 'server' && currentUser) {
+        try {
+            const members = await ServerService.getServerMembers(id);
+            
+            // FIX: Comparaison convertie en String pour éviter les soucis (1 vs "1")
+            const me = members.find(u => String(u.id) === String(currentUser.id));
+            
+            if (me && me.role) {
+                detectedRole = me.role.toLowerCase();
+                // DEBUG: Regarde ta console pour confirmer que le rôle est bien trouvé
+                console.log(`[Role Check] Server: ${id}, User: ${currentUser.id}, Found Role: ${detectedRole}`);
+            } else {
+                console.warn(`[Role Check] User ${currentUser.id} not found in members list of server ${id}.`, members);
+            }
+        } catch (err) {
+            console.error("Impossible de récupérer le rôle", err);
+        }
+    } else {
+        detectedRole = myActiveRole;
+    }
+
+    setContextMenu({ x: e.pageX, y: e.pageY, type, id, userRole: detectedRole });
+  };
+
+  const handleContextMenuAction = async (action: string, id: number, type: 'channel' | 'server' | 'user') => {
+    setContextMenu(null);
+
+    // USER
+    if (type === 'user') {
+        if (myActiveRole === 'member') return; 
+        const targetUser = usersList.find(u => u.id === id);
+        if (!targetUser) return;
+        if (targetUser.role?.toLowerCase() === 'owner') { alert("ACCESS_DENIED: Cannot target Owner."); return; }
+        if (myActiveRole === 'admin' && targetUser.role?.toLowerCase() === 'admin') { alert("ACCESS_DENIED"); return; }
+
+        try {
+            if (action === 'ban') { if(confirm(`BAN ${targetUser.username}?`)) await ServerService.updateMemberRole(currentServerId!, id, "Banned"); } 
+            else if (action === 'promote') await ServerService.updateMemberRole(currentServerId!, id, "Admin");
+            else if (action === 'demote') await ServerService.updateMemberRole(currentServerId!, id, "Member");
+            const members = await ServerService.getServerMembers(currentServerId!);
+            setUsersList(members);
+        } catch(e) { console.error(e); }
+        return;
+    }
+
+    // SERVER
+    if (type === 'server') {
+        if (action === 'invite') {
+            try {
+                const code = await ServerService.createInvite(id);
+                await navigator.clipboard.writeText(code);
+                alert(`INVITE CODE [ ${code} ] COPIED!`);
+            } catch { alert("Error generating invite."); }
+            return;
+        }
+
+        if (action === 'leave') {
+            if(!confirm("LEAVE SERVER?")) return;
+            setServers(prev => prev.filter(s => s.id !== id));
+            if(currentServerId === id) setCurrentServerId(null);
+            await ServerService.leaveServer(id);
+        } 
+        
+        else if (action === 'delete') {
+            if(!confirm(`DESTROY SERVER PERMANENTLY?`)) return;
+            try {
+                await ServerService.deleteServer(id);
+                setServers(prev => prev.filter(s => s.id !== id));
+                if(currentServerId === id) setCurrentServerId(null);
+            } catch (e) {
+                alert("DELETE FAILED: Server returned error.");
+            }
+        } 
+        
+        else if (action === 'rename') {
+            setRenameTarget({ id, type: 'server' });
+            setInputValue(""); 
+            setModals(prev => ({...prev, rename: true}));
+        }
+        return;
+    }
+
+    // CHANNEL
+    if (type === 'channel') {
+        if (myActiveRole === 'member') return;
+        if (action === 'delete') {
+             setChannels(prev => prev.filter(c => c.id !== id));
+             await ChannelService.deleteChannel(id);
+        } else if (action === 'rename') {
+             setRenameTarget({ id, type: 'channel' });
+             setInputValue("");
+             setModals(prev => ({...prev, rename: true}));
+        }
+    }
   };
 
   if (!token) return null;
 
-  // Calcul pour l'affichage conditionnel du menu contextuel
-  // On passe 'filteredContextMenu' pour ne montrer que les options valides
-  const renderContextMenu = () => {
-      if (!contextMenu) return null;
-      
-      // Si c'est un clic sur 'server' mais que ce n'est PAS le serveur actif (cas rare), on assume member
-      // Mais généralement on clique sur le serveur actif dans la liste
-      // Simplification : on laisse ContextMenu générique, mais on filtre visuellement
-      
-      return (
-        <ContextMenu 
-           position={contextMenu} 
-           onClose={() => setContextMenu(null)} 
-           onAction={handleContextMenuAction} 
-        />
-      );
-      // Note: Idéalement, on devrait modifier ContextMenu.tsx pour prendre une prop `allowedActions`
-      // ou passer `myRole` au ContextMenu pour qu'il filtre lui-même l'affichage.
-      // Pour l'instant, le backend bloquera et handleContextMenuAction fait les checks.
-  };
-
   return (
     <main className="h-screen w-full bg-grabuge-black flex flex-col overflow-hidden text-grabuge-white" onClick={() => setContextMenu(null)}>
-       <header className="h-12 border-b-3 border-grabuge-white bg-grabuge-black flex items-center justify-between px-4 shrink-0 z-20 relative">
-          <div className="flex items-center gap-4">
-            <div className={`w-3 h-3 border border-black ${isConnected ? "bg-grabuge-acid shadow-[0_0_10px_#E6FF00]" : "bg-grabuge-danger animate-pulse"}`}></div>
-            <h1 className="font-display font-black italic text-xl tracking-tighter ml-1">
-              GRABUGE<span className="text-grabuge-acid">_CLIENT</span> <span className="text-xs font-mono font-normal opacity-50 not-italic">v1.0</span>
-            </h1>
-          </div>
-          <div className="flex items-center gap-6">
-            <div className="hidden md:flex flex-col items-end leading-none">
-              <span className="font-mono text-[10px] text-gray-500">LOGGED_AS</span>
-              <span className="font-mono text-sm font-bold text-grabuge-white uppercase">{currentUser?.username || "LOADING..."}</span>
-            </div>
-            <button onClick={() => { localStorage.removeItem("grabuge_token"); router.push("/"); }} className="font-mono text-[10px] text-grabuge-danger hover:bg-grabuge-danger hover:text-white px-2 py-1 border border-grabuge-danger/30 hover:border-grabuge-danger transition-all uppercase">[LOGOUT]</button>
-          </div>
-       </header>
+       <ChatHeader isConnected={isConnected} currentUser={currentUser} onLogout={() => { localStorage.removeItem("grabuge_token"); router.push("/"); }} />
 
        <div className="flex-1 flex overflow-hidden">
           <aside className="w-64 shrink-0 hidden md:block relative z-10">
             <SidebarNavigation 
-              servers={servers}
-              channels={channels} 
-              currentUser={currentUser}
-              currentServerId={currentServerId || 0}
-              currentChannelId={currentChannelId || 0}
-              myRole={myRole}
-              onSelectServer={setCurrentServerId}
-              onSelectChannel={setCurrentChannelId}
-              onCreateChannel={() => { setInputValue(""); setIsCreateChannelOpen(true); }}
-              onCreateServer={() => { setInputValue(""); setIsCreateServerOpen(true); }}
-              onJoinServer={() => { setInputValue(""); setIsJoinServerOpen(true); }}
+              servers={servers} channels={channels} currentUser={currentUser}
+              currentServerId={currentServerId || 0} currentChannelId={currentChannelId || 0}
+              myRole={myActiveRole}
+              onSelectServer={setCurrentServerId} onSelectChannel={setCurrentChannelId}
+              onCreateChannel={() => { setInputValue(""); setModals(p => ({...p, createChannel: true})); }}
+              onCreateServer={() => { setInputValue(""); setModals(p => ({...p, createServer: true})); }}
+              onJoinServer={() => { setInputValue(""); setModals(p => ({...p, joinServer: true})); }}
               onContextMenu={handleContextMenu}
             />
           </aside>
@@ -285,13 +279,9 @@ export default function ChatPage() {
           <section className="flex-1 min-w-0 flex flex-col">
             {currentChannel ? (
                 <ChatWindow 
-                  channel={currentChannel}
-                  messages={messages}
-                  onSendMessage={sendMessage}
-                  onSendTyping={sendTyping}
-                  isTyping={isTyping}
-                  currentUser={currentUser}
-                  onDeleteMessage={deleteMessage}
+                  channel={currentChannel} messages={messages}
+                  onSendMessage={sendMessage} onSendTyping={sendTyping} isTyping={isTyping}
+                  currentUser={currentUser} onDeleteMessage={deleteMessage}
                 />
              ) : (
                 <div className="flex-1 flex items-center justify-center text-gray-500 font-mono">NO_SIGNAL</div>
@@ -303,24 +293,16 @@ export default function ChatPage() {
           </aside>
        </div>
 
-       {/* MODALES */}
-       <Modal isOpen={isCreateChannelOpen} onClose={() => setIsCreateChannelOpen(false)} title="NEW_FREQUENCY" onConfirm={handleCreateChannel} confirmLabel="CREATE">
-         <Input autoFocus placeholder="e.g. general-chat" value={inputValue} onChange={(e) => setInputValue(e.target.value)} className="w-full" />
-       </Modal>
-       <Modal isOpen={isCreateServerOpen} onClose={() => setIsCreateServerOpen(false)} title="DEPLOY_SERVER" onConfirm={handleCreateServer} confirmLabel="DEPLOY">
-         <Input autoFocus placeholder="e.g. The Underground" value={inputValue} onChange={(e) => setInputValue(e.target.value)} className="w-full" />
-       </Modal>
-       <Modal isOpen={isJoinServerOpen} onClose={() => setIsJoinServerOpen(false)} title="JOIN_SERVER" onConfirm={handleJoinServer} confirmLabel="CONNECT">
-         <div className="space-y-4">
-             <p className="font-mono text-xs text-gray-400">Target Server ID:</p>
-             <Input autoFocus placeholder="e.g. 104" value={inputValue} onChange={(e) => setInputValue(e.target.value)} className="w-full" />
-         </div>
-       </Modal>
-       <Modal isOpen={isRenameOpen} onClose={() => setIsRenameOpen(false)} title="RENAME_ENTITY" onConfirm={handleRenameConfirm} confirmLabel="UPDATE">
-         <Input autoFocus placeholder="New name..." value={inputValue} onChange={(e) => setInputValue(e.target.value)} className="w-full" />
-       </Modal>
-       
-       {renderContextMenu()}
+       <ChatModals 
+          isCreateChannelOpen={modals.createChannel} isCreateServerOpen={modals.createServer}
+          isJoinServerOpen={modals.joinServer} isRenameOpen={modals.rename}
+          closeAll={closeAllModals}
+          onCreateChannel={handleCreateChannel} onCreateServer={handleCreateServer}
+          onJoinServer={handleJoinServer} onRename={handleRenameConfirm}
+          inputValue={inputValue} setInputValue={setInputValue}
+       />
+
+       {contextMenu && <ContextMenu position={contextMenu} onClose={() => setContextMenu(null)} onAction={handleContextMenuAction} />}
     </main>
   );
 }

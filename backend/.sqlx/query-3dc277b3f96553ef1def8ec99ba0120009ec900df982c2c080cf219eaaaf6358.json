@@ -1,0 +1,24 @@
+{
+  "db_name": "MySQL",
+  "query": "SELECT server_id FROM invites WHERE code = ? AND expires_at > NOW()",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "server_id",
+        "type_info": {
+          "type": "Long",
+          "flags": "NOT_NULL | MULTIPLE_KEY | NO_DEFAULT_VALUE",
+          "max_size": 11
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3dc277b3f96553ef1def8ec99ba0120009ec900df982c2c080cf219eaaaf6358"
+}

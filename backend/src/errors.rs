@@ -26,6 +26,7 @@ pub enum ServiceError {
     InvalidMessageContent,
     InvalidCredentials,
     JwtError,
+    InvalidInviteCode, 
 }
 
 impl fmt::Display for ServiceError {
@@ -55,8 +56,7 @@ impl fmt::Display for ServiceError {
             ServiceError::InvalidMessageContent => write!(f, "Invalid message content"),
             ServiceError::InvalidCredentials => write!(f, "Invalid email or password"),
             ServiceError::JwtError => write!(f, "Token generation error"),
+            ServiceError::InvalidInviteCode => write!(f, "Invalid or expired invite code"),
         }
     }
 }
-
-impl std::error::Error for ServiceError {}

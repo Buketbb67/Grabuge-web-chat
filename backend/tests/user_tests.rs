@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests {
-    use sqlx::{encode::IsNull, mysql::MySqlPoolOptions};
-    use grabuge::db::{self, user};
+    use sqlx::{mysql::MySqlPoolOptions};
+    use grabuge::db::{self};
     use dotenvy;
 
     ///This file test the functions in user.rs and auth.rs
@@ -69,7 +69,7 @@ mod tests {
 
     }
 
-
+    ///Test the function get_user_session_db
     #[tokio::test]
     async fn test_get_user_session_db() {
         //First, initialize connection to Database
@@ -100,6 +100,7 @@ mod tests {
 
     }
 
+    ///Test the function update_role_in_db and get role function in server
     #[tokio::test]
     async fn test_update_member_role_in_db() {
         //First, initialize connection to Database
@@ -124,7 +125,6 @@ mod tests {
         "sudo_update_role_2@sudo_update_role_2.com".to_string(),
         "sudo_update_role_2".to_string()).await;
         let id_user_2 = result.unwrap() as i32;
-        println!("id_user_2: {:?}",id_user_2);
 
         //Create server
         let serv_name = "Test_update_role".to_string();

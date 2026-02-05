@@ -2,6 +2,8 @@ import React, { useRef, useEffect, useState } from 'react';
 import { Message, Channel, User } from '../../types/chat';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
+// IMPORTER LE COMPOSANT
+import MarkdownDisplay from '../../components/ui/MarkdownDisplay';
 
 interface ChatWindowProps {
   channel: Channel;
@@ -9,7 +11,6 @@ interface ChatWindowProps {
   onSendMessage: (content: string) => void;
   onSendTyping: () => void;
   isTyping: boolean;
-  // --- AJOUTS ICI ---
   currentUser?: User; 
   onDeleteMessage?: (id: string) => void;
 }
@@ -51,7 +52,6 @@ export default function ChatWindow({
 
       <div className="flex-1 overflow-y-auto p-6 space-y-6">
         {messages.map((msg) => {
-          // Vérification des droits de suppression
           const canDelete = currentUser && (String(msg.user_id) === String(currentUser.id) || currentUser.isAdmin);
 
           return (
@@ -66,11 +66,17 @@ export default function ChatWindow({
                    </span>
                  </div>
               )}
-              <div className={`max-w-[80%] font-mono text-sm leading-relaxed ${msg.isSystem ? 'text-grabuge-acid text-center border border-grabuge-acid p-2 bg-grabuge-acid/5' : 'text-grabuge-white'}`}>
-                {msg.content}
+              
+              {/* MODIFICATION ICI : On utilise MarkdownDisplay au lieu d'afficher msg.content directement */}
+              <div className={`max-w-full ${msg.isSystem ? 'text-grabuge-acid text-center border border-grabuge-acid p-2 bg-grabuge-acid/5 font-mono text-sm' : 'text-grabuge-white'}`}>
+                {msg.isSystem ? (
+                    msg.content // Les messages système restent en texte brut souvent
+                ) : (
+                    // On passe le contenu au parser Markdown
+                    <MarkdownDisplay content={msg.content} />
+                )}
               </div>
 
-              {/* BOUTON SUPPRIMER */}
               {canDelete && onDeleteMessage && !msg.isSystem && (
                  <button
                    onClick={() => { if(confirm("CONFIRM DELETE MESSAGE?")) onDeleteMessage(msg.id); }}
@@ -97,7 +103,7 @@ export default function ChatWindow({
 
       <div className="p-4 bg-grabuge-black border-t-3 border-grabuge-white">
         <form onSubmit={handleSubmit} className="flex gap-4">
-          <Input value={inputValue} onChange={handleInputChange} placeholder={`Message #${channel.name}...`} className="flex-1" autoFocus />
+          <Input value={inputValue} onChange={handleInputChange} placeholder={`Message #${channel.name}... (Markdown supported)`} className="flex-1" autoFocus />
           <Button type="submit" variant="primary">SEND_MSG</Button>
         </form>
       </div>

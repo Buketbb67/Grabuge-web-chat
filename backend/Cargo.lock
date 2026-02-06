@@ -794,6 +794,7 @@ dependencies = [
  "socketioxide",
  "sqlx",
  "tokio",
+ "tower",
  "tower-http",
  "uuid",
 ]

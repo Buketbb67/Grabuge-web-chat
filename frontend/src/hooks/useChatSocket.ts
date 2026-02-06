@@ -10,7 +10,7 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isConnected, setIsConnected] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
-  
+
   const socketRef = useRef<Socket | null>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -36,9 +36,9 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
     });
 
     socket.on("disconnect", () => setIsConnected(false));
-    
+
     socket.on("new_message", (payload: any) => {
-      setIsTyping(false); 
+      setIsTyping(false);
       const newMessage: Message = {
         id: payload.id,
         content: payload.content,
@@ -95,11 +95,19 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
   }, [currentChannelId]);
 
   const deleteMessage = async (messageId: string) => {
-    setMessages((prev) => prev.filter(m => m.id !== messageId));
+    if (!messageId) return;
+
+    const previousMessages = [...messages];
+
+    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+
     try {
       await MessageService.deleteMessage(messageId);
-    } catch (e) {
-      console.error("Erreur suppression message:", e);
+      console.log(`[📡 SYSTEM] Message ${messageId} purged from database.`);
+    } catch (e: any) {
+      setMessages(previousMessages);
+      console.error("[❌ API ERROR]", e.response?.data || e.message);
+      alert("CRITICAL_FAILURE: Server rejected the purge request. You might lack insufficient clearance for this specific data string.");
     }
   };
 

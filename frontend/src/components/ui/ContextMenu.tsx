@@ -5,7 +5,8 @@ export interface ContextMenuPosition {
   y: number;
   type: 'channel' | 'server' | 'user';
   id: number;
-  userRole?: string; 
+  userRole?: string;   // Ton rôle
+  targetRole?: string; // Le rôle de la personne cliquée
 }
 
 interface ContextMenuProps {
@@ -34,9 +35,11 @@ export default function ContextMenu({ position, onClose, onAction }: ContextMenu
     onClose();
   };
 
-  const role = (position.userRole || 'member').toLowerCase();
-  const isOwner = role === 'owner';
-  const isAdmin = role === 'admin' || isOwner;
+  const myRole = (position.userRole || 'member').toLowerCase();
+  const targetRole = (position.targetRole || 'member').toLowerCase();
+  
+  const isOwner = myRole === 'owner';
+  const isAdmin = myRole === 'admin';
 
   return (
     <div 
@@ -44,22 +47,20 @@ export default function ContextMenu({ position, onClose, onAction }: ContextMenu
       className="fixed bg-black border-2 border-grabuge-white shadow-[4px_4px_0px_0px_rgba(255,255,255,1)] z-50 flex flex-col min-w-[180px] font-mono py-1"
       style={{ top: position.y, left: position.x }}
     >
-      {/* SECTION SERVEUR (Visible par tous car contient LEAVE) */}
+      {/* SECTION SERVEUR */}
       {position.type === 'server' && (
         <>
-            {isAdmin && (
+            {(isAdmin || isOwner) && (
                 <button onClick={() => handleActionClick('invite')} className="text-left px-4 py-2 text-xs text-grabuge-acid hover:bg-grabuge-acid hover:text-black font-bold uppercase tracking-tighter">
                     {'>'} copy_access_id
                 </button>
             )}
-            {isAdmin && (
+            {(isAdmin || isOwner) && (
                 <button onClick={() => handleActionClick('rename')} className="text-left px-4 py-2 text-xs text-white hover:bg-white hover:text-black font-bold uppercase tracking-tighter">
                     {'>'} rename_node
                 </button>
             )}
-            
             <div className="h-[2px] bg-white/20 my-1"></div>
-            
             {!isOwner && (
                 <button onClick={() => handleActionClick('leave')} className="text-left px-4 py-2 text-xs text-orange-500 hover:bg-orange-500 hover:text-white font-bold uppercase tracking-tighter">
                     {'>'} disconnect_from_node
@@ -73,8 +74,8 @@ export default function ContextMenu({ position, onClose, onAction }: ContextMenu
         </>
       )}
 
-      {/* SECTION CHANNEL (Affiché seulement si Admin/Owner suite au filtrage page.tsx) */}
-      {position.type === 'channel' && (
+      {/* SECTION CHANNEL */}
+      {position.type === 'channel' && (isAdmin || isOwner) && (
         <>
             <button onClick={() => handleActionClick('rename')} className="text-left px-4 py-2 text-xs text-white hover:bg-white hover:text-black font-bold uppercase tracking-tighter">
                 {'>'} rename_stream
@@ -85,15 +86,37 @@ export default function ContextMenu({ position, onClose, onAction }: ContextMenu
         </>
       )}
 
-      {/* SECTION USER (Modération - Affiché seulement si Admin/Owner suite au filtrage page.tsx) */}
+      {/* SECTION USER (MODÉRATION FINALE) */}
       {position.type === 'user' && (
         <>
-            <button onClick={() => handleActionClick('promote')} className="text-left px-4 py-2 text-xs text-grabuge-acid hover:bg-grabuge-acid hover:text-black font-bold uppercase tracking-tighter">
-                {'>'} escalate_privileges
-            </button>
-            <button onClick={() => handleActionClick('ban')} className="text-left px-4 py-2 text-xs text-grabuge-danger hover:bg-grabuge-danger hover:text-white font-bold uppercase tracking-tighter">
-                {'>'} ban_identity
-            </button>
+            {/* Si je suis Owner */}
+            {isOwner && (
+              <>
+                {targetRole === 'member' && (
+                  <button onClick={() => handleActionClick('promote')} className="text-left px-4 py-2 text-xs text-grabuge-acid hover:bg-grabuge-acid hover:text-black font-bold uppercase tracking-tighter">
+                    {'>'} escalate_privileges
+                  </button>
+                )}
+                {targetRole === 'admin' && (
+                  <button onClick={() => handleActionClick('demote')} className="text-left px-4 py-2 text-xs text-white hover:bg-white hover:text-black font-bold uppercase tracking-tighter">
+                    {'>'} demote_operator
+                  </button>
+                )}
+                <button onClick={() => handleActionClick('transfer')} className="text-left px-4 py-2 text-xs text-orange-400 hover:bg-orange-400 hover:text-black font-bold uppercase tracking-tighter border-t border-white/10 mt-1">
+                    {'>'} transfer_ownership
+                </button>
+                <button onClick={() => handleActionClick('ban')} className="text-left px-4 py-2 text-xs text-grabuge-danger hover:bg-grabuge-danger hover:text-white font-bold uppercase tracking-tighter">
+                    {'>'} ban_identity
+                </button>
+              </>
+            )}
+
+            {/* Si je suis Admin (ne peut bannir que les membres) */}
+            {isAdmin && targetRole === 'member' && (
+              <button onClick={() => handleActionClick('ban')} className="text-left px-4 py-2 text-xs text-grabuge-danger hover:bg-grabuge-danger hover:text-white font-bold uppercase tracking-tighter">
+                  {'>'} ban_identity
+              </button>
+            )}
         </>
       )}
     </div>

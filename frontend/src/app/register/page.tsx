@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import {API_URL} from "../../config";
 import Button from "../../components/ui/Button";
 import Input from "../../components/ui/Input";
 import Link from "next/link"; 
@@ -29,7 +30,7 @@ export default function Register() {
     }
 
     try {
-      const res = await fetch("http://localhost:3000/auth/register", {
+      const res = await fetch(`${API_URL}/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

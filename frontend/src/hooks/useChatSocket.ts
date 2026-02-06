@@ -1,22 +1,29 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { io, Socket } from "socket.io-client";
 import { Message } from "../types/chat";
+import { MessageService } from "../services/message.service";
+import { API_URL } from "../config";
 
-const SOCKET_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
+const SOCKET_URL = API_URL;
 
-export function useChatSocket(token: string | null, currentChannelId: number) {
+// On ajoute un callback optionnel pour notifier le changement de statut
+export function useChatSocket(
+  token: string | null, 
+  currentChannelId: number,
+  onUserStatusChange?: (userId: number, isOnline: boolean) => void
+) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isConnected, setIsConnected] = useState(false);
+  const [isTyping, setIsTyping] = useState(false);
+
   const socketRef = useRef<Socket | null>(null);
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     if (!token) return;
 
-    // MODIFICATION IMPORTANTE : 
-    // On utilise 'query' au lieu de 'auth' pour passer le token dans l'URL.
-    // Cela matche le backend qui lit `socket.req_parts().uri.query()`.
     const socket = io(SOCKET_URL, {
-      query: { token }, // <--- CHANGEMENT ICI
+      query: { token },
       transports: ["websocket"],
       reconnectionAttempts: 5,
     });
@@ -25,8 +32,7 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
 
     socket.on("connect", () => {
       setIsConnected(true);
-      console.log(`[WS] Connecté. Join channel ${currentChannelId}`);
-      socket.emit("join_channel", { channel_id: currentChannelId });
+      if (currentChannelId) socket.emit("join_channel", { channel_id: currentChannelId });
     });
 
     socket.on("connect_error", (err) => {
@@ -35,8 +41,25 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
     });
 
     socket.on("disconnect", () => setIsConnected(false));
+
+    // --- NOUVEAUX LISTENERS POUR LE STATUT ---
     
+    // Quand un utilisateur se connecte
+    socket.on("user_connected", (payload: { user_id: number }) => {
+      console.log(`[📡 SIGNAL] Operative ${payload.user_id} is now ONLINE`);
+      if (onUserStatusChange) onUserStatusChange(payload.user_id, true);
+    });
+
+    // Quand un utilisateur se déconnecte
+    socket.on("user_disconnected", (payload: { user_id: number }) => {
+      console.log(`[📴 SIGNAL] Operative ${payload.user_id} went OFFLINE`);
+      if (onUserStatusChange) onUserStatusChange(payload.user_id, false);
+    });
+
+    // ----------------------------------------
+
     socket.on("new_message", (payload: any) => {
+      setIsTyping(false);
       const newMessage: Message = {
         id: payload.id,
         content: payload.content,
@@ -48,20 +71,35 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
       setMessages((prev) => [...prev, newMessage]);
     });
 
+    socket.on("user_typing", (incomingChannelId: number) => {
+      if (Number(incomingChannelId) === Number(currentChannelId)) {
+        setIsTyping(true);
+        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+        typingTimeoutRef.current = setTimeout(() => setIsTyping(false), 3000);
+      }
+    });
+
     return () => {
       socket.disconnect();
     };
-  }, [token]);
+  }, [token, currentChannelId, onUserStatusChange]); // Ajout de la dépendance
 
-  // Gestion changement channel
   useEffect(() => {
-    if (socketRef.current?.connected) {
+    if (!currentChannelId || !token) return;
+    const load = async () => {
       setMessages([]);
-      socketRef.current.emit("join_channel", { channel_id: currentChannelId });
-    }
-  }, [currentChannelId]);
+      setIsTyping(false);
+      try {
+        const history = await MessageService.getChannelMessages(currentChannelId);
+        setMessages(history);
+      } catch (e) { console.error(e); }
+      if (socketRef.current?.connected) {
+        socketRef.current.emit("join_channel", { channel_id: currentChannelId });
+      }
+    };
+    load();
+  }, [currentChannelId, token]);
 
-  // Envoi message
   const sendMessage = useCallback((content: string) => {
     if (socketRef.current?.connected) {
       socketRef.current.emit("send_message", {
@@ -71,10 +109,31 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
     }
   }, [currentChannelId]);
 
+  const sendTyping = useCallback(() => {
+    if (socketRef.current?.connected) {
+      socketRef.current.emit("typing_start", { channel_id: currentChannelId });
+    }
+  }, [currentChannelId]);
+
+  const deleteMessage = async (messageId: string) => {
+    if (!messageId) return;
+    const previousMessages = [...messages];
+    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    try {
+      await MessageService.deleteMessage(messageId);
+    } catch (e: any) {
+      setMessages(previousMessages);
+      console.error("[❌ API ERROR]", e.response?.data || e.message);
+    }
+  };
+
   return {
     socket: socketRef.current,
     isConnected,
     messages,
     sendMessage,
+    isTyping,
+    sendTyping,
+    deleteMessage,
   };
 }

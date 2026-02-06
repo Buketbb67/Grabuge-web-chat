@@ -1,6 +1,6 @@
 // Fichier: src/config.ts
 
-const LAN_IP = "10.74.253.87";
+const LAN_IP = "localhost";
 const BACKEND_PORT = "3000";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || `http://${LAN_IP}:${BACKEND_PORT}`;

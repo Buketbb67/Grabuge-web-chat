@@ -1,6 +1,7 @@
 use sqlx::MySqlPool;
 use crate::db::messages as db_messages;
 use crate::db::channels as db_channels;
+use crate::db::servers as db_servers;
 use crate::errors::ServiceError;
 use chrono::{DateTime, Utc};
 
@@ -43,12 +44,53 @@ pub async fn delete_message(
     user_id: i32,
     message_id: i32,
 ) -> Result<(), ServiceError> {
-    let rows = db_messages::delete_message_db(pool, user_id, message_id).await
+    let message_details = db_messages::get_message_details(pool, message_id).await
         .map_err(|_| ServiceError::DatabaseError)?;
-    
+
+    if message_details.is_empty() {
+        return Err(ServiceError::MessageNotFound);
+    }
+
+    let message_author_id = message_details[0].1;
+
+    if message_author_id == user_id {
+        let rows = db_messages::delete_message_by_id_db(pool, message_id).await
+            .map_err(|_| ServiceError::DatabaseError)?;
+        if rows == 0 {
+            return Err(ServiceError::MessageNotFound);
+        }
+        return Ok(());
+    }
+
+    let channel_id = db_messages::get_channel_id_by_message(pool, message_id).await
+        .map_err(|_| ServiceError::DatabaseError)?;
+
+    let server_id = db_channels::get_channel_server_id(pool, channel_id).await
+        .map_err(|_| ServiceError::DatabaseError)?;
+
+    let requester_role = db_servers::get_user_role(pool, user_id, server_id).await
+        .map_err(|_| ServiceError::DatabaseError)?;
+
+    let author_role = db_servers::get_user_role(pool, message_author_id, server_id).await
+        .map_err(|_| ServiceError::DatabaseError)?;
+
+    let can_delete = match requester_role.as_str() {
+        "owner" => author_role != "owner",
+        "admin" => author_role == "member",
+        _ => false,
+    };
+
+    if !can_delete {
+        return Err(ServiceError::Forbidden);
+    }
+
+    let rows = db_messages::delete_message_by_id_db(pool, message_id).await
+        .map_err(|_| ServiceError::DatabaseError)?;
+
     if rows == 0 {
         return Err(ServiceError::MessageNotFound);
     }
+
     Ok(())
 }
 

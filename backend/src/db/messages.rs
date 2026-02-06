@@ -72,6 +72,34 @@ pub async fn update_message_db(pool: &MySqlPool, message_id: i32, name: String) 
     Ok(res.rows_affected())
 }
 
+pub async fn delete_message_by_id_db(
+    pool: &MySqlPool,
+    message_id: i32,
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query!(
+        "DELETE FROM messages WHERE id = ?",
+        message_id
+    )
+    .execute(pool)
+    .await?;
+
+    Ok(result.rows_affected())
+}
+
+pub async fn get_channel_id_by_message(
+    pool: &MySqlPool,
+    message_id: i32,
+) -> Result<i32, sqlx::Error> {
+    let row = sqlx::query!(
+        "SELECT ID_channel FROM messages WHERE id = ?",
+        message_id
+    )
+    .fetch_one(pool)
+    .await?;
+
+    Ok(row.ID_channel)
+}
+
 pub async fn get_message_details(
     pool: &MySqlPool,
     message_id: i32,

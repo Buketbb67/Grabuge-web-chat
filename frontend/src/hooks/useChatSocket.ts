@@ -6,7 +6,12 @@ import { API_URL } from "../config";
 
 const SOCKET_URL = API_URL;
 
-export function useChatSocket(token: string | null, currentChannelId: number) {
+// On ajoute un callback optionnel pour notifier le changement de statut
+export function useChatSocket(
+  token: string | null, 
+  currentChannelId: number,
+  onUserStatusChange?: (userId: number, isOnline: boolean) => void
+) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isConnected, setIsConnected] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
@@ -37,6 +42,22 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
 
     socket.on("disconnect", () => setIsConnected(false));
 
+    // --- NOUVEAUX LISTENERS POUR LE STATUT ---
+    
+    // Quand un utilisateur se connecte
+    socket.on("user_connected", (payload: { user_id: number }) => {
+      console.log(`[📡 SIGNAL] Operative ${payload.user_id} is now ONLINE`);
+      if (onUserStatusChange) onUserStatusChange(payload.user_id, true);
+    });
+
+    // Quand un utilisateur se déconnecte
+    socket.on("user_disconnected", (payload: { user_id: number }) => {
+      console.log(`[📴 SIGNAL] Operative ${payload.user_id} went OFFLINE`);
+      if (onUserStatusChange) onUserStatusChange(payload.user_id, false);
+    });
+
+    // ----------------------------------------
+
     socket.on("new_message", (payload: any) => {
       setIsTyping(false);
       const newMessage: Message = {
@@ -61,7 +82,7 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
     return () => {
       socket.disconnect();
     };
-  }, [token, currentChannelId]);
+  }, [token, currentChannelId, onUserStatusChange]); // Ajout de la dépendance
 
   useEffect(() => {
     if (!currentChannelId || !token) return;
@@ -96,18 +117,13 @@ export function useChatSocket(token: string | null, currentChannelId: number) {
 
   const deleteMessage = async (messageId: string) => {
     if (!messageId) return;
-
     const previousMessages = [...messages];
-
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
-
     try {
       await MessageService.deleteMessage(messageId);
-      console.log(`[📡 SYSTEM] Message ${messageId} purged from database.`);
     } catch (e: any) {
       setMessages(previousMessages);
       console.error("[❌ API ERROR]", e.response?.data || e.message);
-      alert("CRITICAL_FAILURE: Server rejected the purge request. You might lack insufficient clearance for this specific data string.");
     }
   };
 
